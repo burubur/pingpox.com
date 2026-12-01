@@ -34,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="id" className={`${body.variable} ${cond.variable}`}>
       <body>
-        <SiteHeader events={events} buildDay={buildDay} />
+        <SiteHeader />
         {children}
         <SiteFooter updated={updated} events={events} buildDay={buildDay} />
         <SpeedInsights />
