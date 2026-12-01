@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-23T08:20:00+07:00",
+  "updated_at": "2026-12-01T11:31:00+07:00",
   "tournaments": [
     {
       "id": "piala-walikota-tebing-tinggi-2026",
@@ -111,6 +111,29 @@
       "date_found": "2026-11-17",
       "status": "unconfirmed",
       "notes": "Informasi dari poster yang beredar di komunitas, belum diverifikasi di kanal publik penyelenggara. Poster (diedarkan ulang 19 November 2026) masih menyebut kuota 144 peserta sudah penuh (CLOSE) di semua divisi, sebagian dengan daftar tunggu. Syarat: Divisi 7, 8, 9 minimal usia 30 tahun; Divisi 5 & 6 tanpa batasan usia. Hadiah Divisi 5 & 6: Rp4 juta/2 juta/1 juta; Divisi 7–9: Rp3 juta/1,5 juta/750 ribu. Biaya admin Rp100.000. Kota tidak disebutkan di poster; tidak ditemukan konfirmasi publik yang memastikan lokasi event ini."
+    },
+    {
+      "id": "cra-cup-2026",
+      "name": "CRA CUP 2026 – Turnamen Tenis Meja",
+      "start_date": "2026-12-25",
+      "end_date": "2026-12-27",
+      "city": null,
+      "province": null,
+      "venue": "GOR CRA (belum dikonfirmasi)",
+      "categories": [
+        "Divisi A",
+        "Divisi C"
+      ],
+      "registration_fee": "Divisi A Rp40.000; Divisi C Rp30.000",
+      "registration_deadline": null,
+      "organizer": "Panitia CRA CUP",
+      "contact": null,
+      "source_urls": [
+        "info komunitas, belum dikonfirmasi"
+      ],
+      "date_found": "2026-12-01",
+      "status": "unconfirmed",
+      "notes": "Hadiah Divisi C: Juara 1 Rp3.000.000, Juara 2 Rp2.000.000, Juara 3 bersama Rp500.000 (+ trofi). Hadiah Divisi A: Juara 1 Rp2.000.000, Juara 2 Rp1.000.000, Juara 3 bersama Rp500.000 (+ trofi). Technical meeting Selasa 22 Desember 2026 pukul 14.00 di GOR CRA. Berdasarkan poster resmi; kota dan batas pendaftaran belum tercantum."
     },
     {
       "id": "wtt-youth-contender-bali-2027",
