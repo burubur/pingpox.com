@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { URL_CHANGE_EVENT } from "@/lib/chrome";
 import {
   BULAN, HARI, LIST_URL_KEY, NA, compareByStart, dayNumber, eventHref, fmtMonth, fmtRange, isPast,
   monthGrid, monthIndex, monthKey, placeLine, shiftMonth,
@@ -81,7 +80,6 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
     const current = `${window.location.pathname}${window.location.search}`;
     if (next !== current) {
       window.history.replaceState(null, "", next);
-      window.dispatchEvent(new Event(URL_CHANGE_EVENT));
     }
     sessionStorage.setItem(LIST_URL_KEY, next);
   }, [f]);
