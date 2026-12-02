@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
+import Script from "next/script";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
+import { GoatCounterPageviews } from "@/components/GoatCounter";
 import { SiteFooter } from "@/components/SiteChrome";
 import { SiteHeader } from "@/components/SiteNav";
+import { GOATCOUNTER_ENDPOINT, GOATCOUNTER_SCRIPT_SRC } from "@/lib/goatcounter";
 import { chromeCandidates } from "@/lib/chrome";
 import { getSiteData } from "@/lib/data";
 import { SITE_NAME, fmtUpdated, todayKey } from "@/lib/tournament";
@@ -39,6 +42,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteFooter updated={updated} events={events} buildDay={buildDay} />
         <SpeedInsights />
         <Analytics />
+        <Script
+          src={GOATCOUNTER_SCRIPT_SRC}
+          strategy="afterInteractive"
+          data-goatcounter={GOATCOUNTER_ENDPOINT}
+          data-goatcounter-settings='{"no_onload":true}'
+        />
+        <GoatCounterPageviews />
       </body>
     </html>
   );
