@@ -130,3 +130,32 @@ Only publish information that comes from a public web source. Never publish chat
 
 If the file is not valid JSON or `tournaments` is not an array, `next build` fails on purpose, so a broken data push
 never replaces the live site. Check the Vercel deployment log if an update does not show up.
+
+## Roadmap
+
+### Shipped
+
+- M1 site shell
+- M2 events hub (including tab fixes)
+- M3 players page `/pemain` (PR #12)
+- M4 news pages `/berita` (PR #13, #15)
+- Home carousel (PR #14)
+- Turnamen nav as a plain link (PR #18)
+- "Tentang data" menu removed (PR #19)
+
+### Next
+
+- Rankings, then results
+- [ ] Multi-language support (i18n), e.g. Indonesian and English
+
+### Event/tournament management
+
+- [ ] Poster creation for social media ads and publication
+- [ ] Opening event registration
+- [ ] Registration handling
+- [ ] Payment handling
+- [ ] Live scoring per court
+- [ ] Live video per court
+- [ ] Automatic multi-table (court) allocation
+- [ ] Draw management
+- And more
