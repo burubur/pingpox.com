@@ -17,6 +17,8 @@ export function SiteHeader() {
   const onEvents = path === "/turnamen" || !!path?.startsWith("/turnamen/");
   const onPlayers = path === "/pemain" || !!path?.startsWith("/pemain/");
 
+  const onCourses = path === "/kursus";
+
   useEffect(() => {
     setMobile(false);
   }, [path]);
@@ -77,6 +79,14 @@ export function SiteHeader() {
             onClick={close}
           >
             Pemain
+          </a>
+          <a
+            href="/kursus"
+            className={onCourses ? "on" : undefined}
+            aria-current={onCourses ? "page" : undefined}
+            onClick={close}
+          >
+            Kursus
           </a>
         </nav>
         <form className="navsearch" action={LIST_HREF} method="get" role="search">
