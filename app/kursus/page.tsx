@@ -34,16 +34,16 @@ export default function CoursesPage() {
               <p>Detail paket, harga, dan lokasi akan diumumkan di sini.</p>
             </div>
           ) : (
-            <ul className="hub-list">
+            <ul className="kursus-list">
               {packages.map((pkg) => (
                 <li key={pkg.id}>
-                  <article className="hub-card">
-                    <div className="hub-body">
+                  <article className="kursus-card">
+                    <div className="kursus-body">
                       <p className="lbl">Paket</p>
-                      <h3 className="hub-name">{pkg.name}</h3>
-                      {pkg.description ? <p className="hub-when">{pkg.description}</p> : null}
-                      <p className="hub-where">{pkg.location ?? "Lokasi belum diumumkan"}</p>
-                      <p className="hub-when">{pkg.price ?? "Harga belum diumumkan"}</p>
+                      <h3 className="kursus-name">{pkg.name}</h3>
+                      {pkg.description ? <p className="kursus-meta">{pkg.description}</p> : null}
+                      <p className="kursus-where">{pkg.location ?? "Lokasi belum diumumkan"}</p>
+                      <p className="kursus-meta">{pkg.price ?? "Harga belum diumumkan"}</p>
                     </div>
                   </article>
                 </li>
