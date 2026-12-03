@@ -11,6 +11,7 @@ Tournament pages are generated at build time from **`data/tournaments.json`**. T
 - **`/turnamen/<id>`**: one page per tournament (Ikhtisar, Divisi, Pendaftaran, Sumber), statically generated with its own
   title and Open Graph tags. Unknown ids return the "Turnamen tidak ditemukan" 404 page.
 - **`/pemain`**: player directory with search and gender, province, and category filters. With an empty `players.json` it shows "Data pemain segera hadir".
+- **`/kursus`**: course packages and player evaluation from `data/courses.json` (empty packages and "segera hadir" until details are supplied; booking by contact only, no online payment).
 - **`/pemain/<id>`**: one page per player id in `data/players.json` (header, stats, Hasil terkini, Riwayat turnamen). Unknown ids return "Pemain tidak ditemukan".
 
 The look is a bold sports-site style inspired by event pages such as worldtabletennis.com, built only from original CSS
@@ -145,6 +146,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 
 ### Next
 
+- Kursus `/kursus` (nav entry, `data/courses.json`): table tennis course packages and player evaluation, booking by contact, no online payment. **In progress**: structure only, shows "segera hadir" until package details and booking contact are supplied
 - Rankings, then results
 - [ ] Multi-language support (i18n), e.g. Indonesian and English
 
