@@ -34,8 +34,8 @@ export default function RankingsPage() {
         ) : (
           <>
             <ol className="kursus-list">
-              {entries.map((e) => (
-                <li key={e.rank}>
+              {entries.map((e, i) => (
+                <li key={`${e.rank}-${i}`}>
                   <article className="kursus-card">
                     <div className="kursus-body">
                       <p className="lbl">#{e.rank}</p>
