@@ -147,7 +147,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 ### Next
 
 - Kursus `/kursus` (nav entry, `data/courses.json`): table tennis course packages and player evaluation, booking by contact, no online payment. **In progress**: structure only, shows "segera hadir" until package details and booking contact are supplied
-- Rankings, then results
+- Rankings: `/peringkat` page shipped with empty state, awaiting a real data source (`data/rankings.json`); then results
 - [ ] Multi-language support (i18n), e.g. Indonesian and English
 
 ### Event/tournament management

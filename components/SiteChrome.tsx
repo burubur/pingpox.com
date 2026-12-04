@@ -42,6 +42,12 @@ export function SiteFooter({
                 <a href="/pemain">Direktori</a>
               </li>
             </ul>
+            <h2>Peringkat</h2>
+            <ul>
+              <li>
+                <a href="/peringkat">Peringkat pemain</a>
+              </li>
+            </ul>
             <h2>Kursus</h2>
             <ul>
               <li>
