@@ -48,6 +48,12 @@ export function SiteFooter({
                 <a href="/peringkat">Peringkat pemain</a>
               </li>
             </ul>
+            <h2>Hasil</h2>
+            <ul>
+              <li>
+                <a href="/hasil">Hasil pertandingan</a>
+              </li>
+            </ul>
             <h2>Kursus</h2>
             <ul>
               <li>
