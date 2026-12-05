@@ -18,6 +18,7 @@ export function SiteHeader() {
   const onPlayers = path === "/pemain" || !!path?.startsWith("/pemain/");
 
   const onCourses = path === "/kursus";
+  const onRankings = path === "/peringkat";
 
   useEffect(() => {
     setMobile(false);
@@ -79,6 +80,14 @@ export function SiteHeader() {
             onClick={close}
           >
             Pemain
+          </a>
+          <a
+            href="/peringkat"
+            className={onRankings ? "on" : undefined}
+            aria-current={onRankings ? "page" : undefined}
+            onClick={close}
+          >
+            Peringkat
           </a>
           <a
             href="/kursus"
