@@ -53,6 +53,14 @@ button{font:inherit}
 .nav.menu-open .burger{background:transparent}
 .nav.menu-open .burger::before{top:0;transform:rotate(45deg)}
 .nav.menu-open .burger::after{top:0;transform:rotate(-45deg)}
+.langsw{display:inline-flex;flex:none;background:rgba(255,255,255,.08);border-radius:999px;padding:2px}
+.langsw button{border:0;background:none;color:#d7dae2;font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.08em;padding:0 9px;border-radius:999px;cursor:pointer;min-height:32px}
+.langsw button[aria-pressed="true"]{background:var(--grad);color:#fff}
+.langsw-menu{display:none}
+@media(max-width:479px){
+  .langsw-bar{display:none}
+  .nav.menu-open .langsw-menu{display:inline-flex;align-self:flex-start;margin:12px 16px 0}
+}
 .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 @media(min-width:760px){
   .navlinks{display:flex;align-items:center;gap:22px;margin-left:8px}

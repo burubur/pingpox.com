@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  BULAN, HARI, LIST_URL_KEY, NA, compareByStart, dayNumber, eventHref, fmtMonth, fmtRange, isPast,
+  LIST_URL_KEY, compareByStart, dayNumber, eventHref, fmtMonth, fmtRange, isPast,
   monthGrid, monthIndex, monthKey, placeLine, shiftMonth,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
+import { MONTHS_SHORT, WEEKDAYS } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 import { TournamentCarousel } from "./TournamentCarousel";
 
 
@@ -72,6 +74,7 @@ export function TournamentBrowserStatic(props: Props) {
 
 function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props & { initial: Filters }) {
   const today = useToday(buildDay);
+  const { t: tr, lang } = useI18n();
   const [f, setF] = useState<Filters>(initial);
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
 
@@ -127,15 +130,15 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
         <div className="hub-head">
           <div className="wrap hub-head-row">
             <div>
-              <p className="lbl">Jadwal</p>
-              <h2 className="page-title">Turnamen</h2>
+              <p className="lbl">{tr("browser.kicker")}</p>
+              <h2 className="page-title">{tr("browser.title")}</h2>
             </div>
-            <div className="seg" role="group" aria-label="Tampilan">
+            <div className="seg" role="group" aria-label={tr("browser.view")}>
               <button type="button" aria-pressed={f.view === "list"} onClick={() => set({ view: "list" })}>
-                Daftar
+                {tr("browser.viewList")}
               </button>
               <button type="button" aria-pressed={f.view === "cal"} onClick={() => set({ view: "cal" })}>
-                Kalender
+                {tr("browser.viewCal")}
               </button>
             </div>
           </div>
@@ -143,51 +146,51 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
         <div className="hub-tools">
           <div className="wrap hub-tools-row">
             <label className="search">
-              <span className="sr">Cari turnamen</span>
+              <span className="sr">{tr("nav.searchEvents")}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />
                 <path d="M20 20l-4-4" />
               </svg>
               <input
                 type="search"
-                placeholder="Cari nama turnamen, venue, kategori, panitia…"
+                placeholder={tr("browser.searchPlaceholder")}
                 autoComplete="off"
                 value={f.q}
                 onChange={(e) => set({ q: e.target.value })}
               />
             </label>
-            <section className="filters" aria-label="Filter">
+            <section className="filters" aria-label={tr("browser.filters")}>
               <div className="f">
-                <label className="lbl" htmlFor="f-loc">Kota / Provinsi</label>
+                <label className="lbl" htmlFor="f-loc">{tr("browser.locLabel")}</label>
                 <select id="f-loc" value={f.loc} onChange={(e) => set({ loc: e.target.value })}>
-                  <option value="">Semua kota &amp; provinsi</option>
+                  <option value="">{tr("browser.locAll")}</option>
                   {options.cities.length > 0 && (
-                    <optgroup label="Kota">
+                    <optgroup label={tr("browser.city")}>
                       {options.cities.map((c) => <option key={c} value={`c:${c}`}>{c}</option>)}
                     </optgroup>
                   )}
                   {options.provs.length > 0 && (
-                    <optgroup label="Provinsi">
+                    <optgroup label={tr("browser.province")}>
                       {options.provs.map((p) => <option key={p} value={`p:${p}`}>{p}</option>)}
                     </optgroup>
                   )}
                 </select>
               </div>
               <div className="f">
-                <label className="lbl" htmlFor="f-month">Bulan</label>
+                <label className="lbl" htmlFor="f-month">{tr("browser.month")}</label>
                 <select id="f-month" value={f.month} onChange={(e) => set({ month: e.target.value })}>
-                  <option value="">Semua bulan</option>
-                  {options.months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
+                  <option value="">{tr("browser.monthAll")}</option>
+                  {options.months.map((m) => <option key={m} value={m}>{fmtMonth(m, lang)}</option>)}
                 </select>
               </div>
               <div className="toggles">
                 <label className="toggle">
                   <input type="checkbox" checked={f.onlyConf} onChange={(e) => set({ onlyConf: e.target.checked })} />{" "}
-                  Hanya yang terkonfirmasi
+                  {tr("browser.onlyConf")}
                 </label>
                 <label className="toggle">
                   <input type="checkbox" checked={f.showPast} onChange={(e) => set({ showPast: e.target.checked })} />{" "}
-                  Tampilkan yang sudah lewat
+                  {tr("browser.showPast")}
                 </label>
               </div>
             </section>
@@ -197,35 +200,32 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
 
       <main className="wrap hub-main">
         <div className="intro">
-          <p>
-            Jadwal turnamen tenis meja (ping pong) di seluruh Indonesia. Selalu cek ulang detail ke panitia lewat
-            tautan sumber.
-          </p>
+          <p>{tr("browser.intro")}</p>
         </div>
 
         {hasSample && (
           <div className="banner" role="note">
             <span>🧪</span>
             <div>
-              <b>Contoh data / sample.</b> Sebagian entri di bawah ini hanya contoh untuk pratinjau tampilan, bukan
-              turnamen sungguhan.
+              <b>{tr("browser.sampleBold")}</b>
+              {tr("browser.sampleText")}
             </div>
           </div>
         )}
 
         <div className="meta">
           <span className="count" aria-live="polite">
-            {noData ? "" : `${rows.length} turnamen · ${nConf} terkonfirmasi`}
+            {noData ? "" : tr("browser.count", { n: rows.length, c: nConf })}
           </span>
-          <span>{!noData && pastHidden ? `${pastHidden} sudah lewat disembunyikan` : ""}</span>
+          <span>{!noData && pastHidden ? tr("browser.pastHidden", { n: pastHidden }) : ""}</span>
         </div>
 
         {noData ? (
           <div className="list">
             <div className="empty-state">
               <div className="big">🏓</div>
-              <h3>Belum ada turnamen</h3>
-              <p>Data turnamen sedang dikumpulkan. Cek lagi nanti, ya!</p>
+              <h3>{tr("browser.emptyTitle")}</h3>
+              <p>{tr("browser.emptyText")}</p>
             </div>
           </div>
         ) : f.view === "cal" ? (
@@ -250,34 +250,36 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
 }
 
 function EmptyResult({ pastHidden, onReset }: { pastHidden: number; onReset: () => void }) {
+  const { t: tr } = useI18n();
   return (
     <div className="empty-state">
       <div className="big">🔍</div>
-      <h3>Tidak ada yang cocok</h3>
-      <p>Coba ubah kata kunci atau filter{pastHidden ? ", atau tampilkan turnamen yang sudah lewat" : ""}.</p>
+      <h3>{tr("browser.noMatchTitle")}</h3>
+      <p>{pastHidden ? tr("browser.noMatchTextPast") : tr("browser.noMatchText")}</p>
       <button className="btn btn-hot" type="button" onClick={onReset}>
-        Reset filter
+        {tr("browser.reset")}
       </button>
     </div>
   );
 }
 
 function FilterChips({ f, set }: { f: Filters; set: (patch: Partial<Filters>) => void }) {
+  const { t: tr, lang } = useI18n();
   const chips: { key: string; label: string; clear: Partial<Filters> }[] = [];
-  if (f.q) chips.push({ key: "q", label: `Cari: ${f.q}`, clear: { q: "" } });
-  if (f.loc.startsWith("c:")) chips.push({ key: "loc", label: `Kota: ${f.loc.slice(2)}`, clear: { loc: "" } });
-  else if (f.loc.startsWith("p:")) chips.push({ key: "loc", label: `Provinsi: ${f.loc.slice(2)}`, clear: { loc: "" } });
-  if (f.month) chips.push({ key: "month", label: fmtMonth(f.month), clear: { month: "" } });
-  if (f.onlyConf) chips.push({ key: "conf", label: "Hanya yang terkonfirmasi", clear: { onlyConf: false } });
-  if (f.showPast) chips.push({ key: "past", label: "Termasuk yang sudah lewat", clear: { showPast: false } });
+  if (f.q) chips.push({ key: "q", label: tr("browser.chipSearch", { v: f.q }), clear: { q: "" } });
+  if (f.loc.startsWith("c:")) chips.push({ key: "loc", label: tr("browser.chipCity", { v: f.loc.slice(2) }), clear: { loc: "" } });
+  else if (f.loc.startsWith("p:")) chips.push({ key: "loc", label: tr("browser.chipProvince", { v: f.loc.slice(2) }), clear: { loc: "" } });
+  if (f.month) chips.push({ key: "month", label: fmtMonth(f.month, lang), clear: { month: "" } });
+  if (f.onlyConf) chips.push({ key: "conf", label: tr("browser.onlyConf"), clear: { onlyConf: false } });
+  if (f.showPast) chips.push({ key: "past", label: tr("browser.chipPast"), clear: { showPast: false } });
   if (!chips.length) return null;
   return (
-    <div className="fchips" aria-label="Filter aktif">
+    <div className="fchips" aria-label={tr("browser.activeFilters")}>
       {chips.map((chip) => (
         <button key={chip.key} type="button" onClick={() => set(chip.clear)}>
           <span>{chip.label}</span>
           <span aria-hidden="true">×</span>
-          <span className="sr">Hapus filter</span>
+          <span className="sr">{tr("browser.removeFilter")}</span>
         </button>
       ))}
     </div>
@@ -294,6 +296,7 @@ type CalendarProps = {
 };
 
 function CalendarView({ rows, month, cal, today, onMonth }: CalendarProps) {
+  const { t: tr, lang } = useI18n();
   // Month to show: the picked month, else the one browsed to, else the month of the next event.
   let shown = month || cal;
   if (!shown) {
@@ -305,22 +308,22 @@ function CalendarView({ rows, month, cal, today, onMonth }: CalendarProps) {
   const on = (d: DayKey) => dated.filter((t) => d >= t.start! && d <= (t.last ?? t.start!));
   const inMonth = dated.filter((t) => t.start! <= last && (t.last ?? t.start!) >= first);
   const undated = rows.length - dated.length;
-  const title = fmtMonth(shown);
+  const title = fmtMonth(shown, lang);
 
   return (
     <div className="cal-layout">
-      <section className="cal" aria-label="Kalender turnamen">
+      <section className="cal" aria-label={tr("browser.calAria")}>
         <div className="cal-head">
-          <button type="button" className="navbtn" aria-label="Bulan sebelumnya" onClick={() => onMonth(shiftMonth(shown, -1))}>
+          <button type="button" className="navbtn" aria-label={tr("browser.prevMonth")} onClick={() => onMonth(shiftMonth(shown, -1))}>
             ‹
           </button>
           <h2>{title}</h2>
-          <button type="button" className="navbtn" aria-label="Bulan berikutnya" onClick={() => onMonth(shiftMonth(shown, 1))}>
+          <button type="button" className="navbtn" aria-label={tr("browser.nextMonth")} onClick={() => onMonth(shiftMonth(shown, 1))}>
             ›
           </button>
         </div>
         <div className="cal-grid">
-          {HARI.map((h) => <div className="cal-dow" key={h}>{h}</div>)}
+          {WEEKDAYS[lang].map((h) => <div className="cal-dow" key={h}>{h}</div>)}
           {days.map((d) => (
             <div
               key={d}
@@ -336,13 +339,13 @@ function CalendarView({ rows, month, cal, today, onMonth }: CalendarProps) {
           ))}
         </div>
         <div className="legend">
-          <span>Terkonfirmasi</span>
-          <span className="u">Belum dikonfirmasi</span>
+          <span>{tr("common.confirmed")}</span>
+          <span className="u">{tr("common.unconfirmed")}</span>
         </div>
       </section>
       <div className="cal-side">
       <h2 className="group-h">
-        Agenda {title} ({inMonth.length})
+        {tr("browser.agenda", { month: title, n: inMonth.length })}
       </h2>
       <div className="agenda">
         {inMonth.length ? (
@@ -350,21 +353,21 @@ function CalendarView({ rows, month, cal, today, onMonth }: CalendarProps) {
             <Link className="ag" href={eventHref(t)} key={t.id}>
               <div className="d">
                 <b>{dayNumber(t.start!)}</b>
-                <span>{BULAN[monthIndex(t.start!)]}</span>
+                <span>{MONTHS_SHORT[lang][monthIndex(t.start!)]}</span>
               </div>
               <div>
                 <h3>{t.name}</h3>
                 <p>
-                  {fmtRange(t.start, t.end)} · {placeLine(t) || `Lokasi ${NA.toLowerCase()}`}
-                  {t.unconfirmed ? " · ⚠ Belum dikonfirmasi" : ""}
+                  {fmtRange(t.start, t.end, lang)} · {placeLine(t) || tr("na.location")}
+                  {t.unconfirmed ? ` · ⚠ ${tr("common.unconfirmed")}` : ""}
                 </p>
               </div>
             </Link>
           ))
         ) : (
-          <p className="na">Tidak ada turnamen di bulan ini dengan filter saat ini.</p>
+          <p className="na">{tr("browser.agendaEmpty")}</p>
         )}
-        {undated > 0 && <p className="found">{undated} turnamen tanpa tanggal hanya muncul di tampilan Daftar.</p>}
+        {undated > 0 && <p className="found">{tr("browser.undated", { n: undated })}</p>}
       </div>
       </div>
     </div>

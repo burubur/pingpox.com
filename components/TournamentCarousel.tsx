@@ -1,35 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { BULAN_PANJANG, daysBetween, eventHref, fmtDay, isPast, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
+import { MONTHS_LONG, type Lang } from "@/lib/i18n";
+import { daysBetween, eventHref, fmtDay, isPast, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
+import { useI18n } from "./I18nProvider";
 
 const CLONES = 4;
 const GAP = 12;
 
 /** "6 – 12 Desember 2026" when the event spans days; a single day otherwise. */
-function cardWhen(t: Tournament): string | null {
+function cardWhen(t: Tournament, lang: Lang): string | null {
+  const months = MONTHS_LONG[lang];
   if (!t.start) return null;
   const long = (k: string) => {
     const [y, m, d] = k.split("-").map(Number);
-    return `${d} ${BULAN_PANJANG[m - 1]} ${y}`;
+    return `${d} ${months[m - 1]} ${y}`;
   };
   if (!t.end || t.end <= t.start) return long(t.start);
   const [ay, am, ad] = t.start.split("-").map(Number);
   const [by, bm, bd] = t.end.split("-").map(Number);
-  if (ay === by && am === bm) return `${ad} – ${bd} ${BULAN_PANJANG[am - 1]} ${ay}`;
-  if (ay === by) return `${ad} ${BULAN_PANJANG[am - 1]} – ${bd} ${BULAN_PANJANG[bm - 1]} ${ay}`;
+  if (ay === by && am === bm) return `${ad} – ${bd} ${months[am - 1]} ${ay}`;
+  if (ay === by) return `${ad} ${months[am - 1]} – ${bd} ${months[bm - 1]} ${ay}`;
   return `${long(t.start)} – ${long(t.end)}`;
 }
 
-function deadlineLabel(t: Tournament): string | null {
-  if (t.deadline) return fmtDay(t.deadline);
+function deadlineLabel(t: Tournament, lang: Lang): string | null {
+  if (t.deadline) return fmtDay(t.deadline, lang);
   return t.deadlineText;
 }
 
 function Card({ t, clone, today }: { t: Tournament; clone?: boolean; today: DayKey }) {
+  const { t: tr, lang } = useI18n();
   const place = placeLine(t);
-  const when = cardWhen(t);
-  const deadline = deadlineLabel(t);
+  const when = cardWhen(t, lang);
+  const deadline = deadlineLabel(t, lang);
   const closed = t.deadline != null && daysBetween(today, t.deadline) < 0;
   const showFeeRow = Boolean(t.fee || deadline);
   return (
@@ -45,7 +49,7 @@ function Card({ t, clone, today }: { t: Tournament; clone?: boolean; today: DayK
       {place ? <p className="tcard-place">{place}</p> : null}
       {t.venue ? <p className="tcard-venue">{t.venue}</p> : null}
       {t.categories.length > 0 && (
-        <ul className="tcard-divs" aria-label="Divisi">
+        <ul className="tcard-divs" aria-label={tr("card.divisions")}>
           {t.categories.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -55,17 +59,18 @@ function Card({ t, clone, today }: { t: Tournament; clone?: boolean; today: DayK
         <p className="tcard-fee">
           {t.fee ? <span>{t.fee}</span> : null}
           {deadline ? (
-            <span className="tcard-deadline">{closed ? "Pendaftaran ditutup" : `Daftar s/d ${deadline}`}</span>
+            <span className="tcard-deadline">{closed ? tr("card.closed") : tr("card.registerUntil", { date: deadline })}</span>
           ) : null}
         </p>
       )}
-      {t.unconfirmed ? <p className="tcard-unconf">Belum dikonfirmasi</p> : null}
+      {t.unconfirmed ? <p className="tcard-unconf">{tr("common.unconfirmed")}</p> : null}
       {when ? <p className="tcard-date">{when}</p> : null}
     </a>
   );
 }
 
 export function TournamentCarousel({ items, today }: { items: Tournament[]; today: DayKey }) {
+  const { t: tr } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [loop, setLoop] = useState(false);
   const [canScroll, setCanScroll] = useState(false);
@@ -214,7 +219,7 @@ export function TournamentCarousel({ items, today }: { items: Tournament[]; toda
         tabIndex={0}
         role="region"
         aria-roledescription="carousel"
-        aria-label="Semua turnamen"
+        aria-label={tr("card.all")}
         onKeyDown={onKey}
       >
         {slides.map(({ t, clone, key }) => (
@@ -224,16 +229,16 @@ export function TournamentCarousel({ items, today }: { items: Tournament[]; toda
         ))}
       </div>
       <div className="carousel-controls">
-        <button type="button" className="carousel-btn" aria-label="Turnamen sebelumnya" disabled={atStart} onClick={() => go(-1)}>
+        <button type="button" className="carousel-btn" aria-label={tr("card.prev")} disabled={atStart} onClick={() => go(-1)}>
           ‹
         </button>
         {canScroll && (
-          <div className="carousel-dots" aria-label="Posisi turnamen">
+          <div className="carousel-dots" aria-label={tr("card.position")}>
             {items.map((t, i) => (
               <button
                 key={t.id}
                 type="button"
-                aria-label={`Ke kartu ${i + 1}`}
+                aria-label={tr("card.goTo", { n: i + 1 })}
                 aria-current={i === index ? "true" : undefined}
                 className={i === index ? "on" : undefined}
                 onClick={() => goTo(i)}
@@ -241,7 +246,7 @@ export function TournamentCarousel({ items, today }: { items: Tournament[]; toda
             ))}
           </div>
         )}
-        <button type="button" className="carousel-btn" aria-label="Turnamen berikutnya" disabled={atEnd} onClick={() => go(1)}>
+        <button type="button" className="carousel-btn" aria-label={tr("card.next")} disabled={atEnd} onClick={() => go(1)}>
           ›
         </button>
       </div>

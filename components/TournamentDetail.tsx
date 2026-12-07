@@ -1,16 +1,19 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { NA, fmtDay, fmtRange, safeUrl, type DayKey, type Tournament } from "@/lib/tournament";
+import { fmtDay, fmtRange, safeUrl, type DayKey, type Tournament } from "@/lib/tournament";
+import type { MessageKey } from "@/lib/i18n";
 import { useToday } from "@/lib/use-today";
 import { Badges, Deadline, EventDate, Place, Side, Val } from "./EventParts";
+import { useI18n } from "./I18nProvider";
 
+// Tab ids double as URL hashes (#ikhtisar, #bagan, ...), so they stay Indonesian in both languages.
 const TABS = [
-  { id: "ikhtisar", label: "Ikhtisar" },
-  { id: "bagan", label: "Bagan" },
-  { id: "hasil", label: "Hasil" },
-  { id: "info", label: "Info" },
-] as const;
+  { id: "ikhtisar", label: "detail.overview" },
+  { id: "bagan", label: "detail.bracket" },
+  { id: "hasil", label: "detail.results" },
+  { id: "info", label: "detail.info" },
+] as const satisfies readonly { id: string; label: MessageKey }[];
 
 type TabId = (typeof TABS)[number]["id"];
 
@@ -33,6 +36,7 @@ function tabFromHash(): TabId | null {
 
 export default function TournamentDetail({ t, buildDay }: { t: Tournament; buildDay: DayKey }) {
   const today = useToday(buildDay);
+  const { t: tr, lang } = useI18n();
   const [active, setActive] = useState<TabId>("ikhtisar");
   const [ready, setReady] = useState(false);
   const skipPanelScroll = useRef(true);
@@ -101,7 +105,7 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
         </div>
       </section>
       <div className={`event-shell${ready ? " tabs-ready" : ""}`}>
-        <nav className="tabs" role="tablist" aria-label="Bagian turnamen">
+        <nav className="tabs" role="tablist" aria-label={tr("detail.sections")}>
           <div className="wrap">
             {TABS.map((tab, index) => (
               <a
@@ -120,42 +124,42 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
                 }}
                 onKeyDown={(e) => onTabKey(e, index)}
               >
-                {tab.label}
+                {tr(tab.label)}
               </a>
             ))}
           </div>
         </nav>
         <div className="event-panels wrap detail-end">
           <section className={`event-panel sec${ready && active === "ikhtisar" ? " is-on" : ""}`} id="ikhtisar" role="tabpanel" aria-labelledby="tab-ikhtisar">
-            <h2>Ikhtisar</h2>
+            <h2>{tr("detail.overview")}</h2>
             <dl className="kv">
               <div>
-                <dt>Tanggal</dt>
-                <dd>{t.start ? fmtRange(t.start, t.end) : <span className="na">{NA}</span>}</dd>
+                <dt>{tr("detail.date")}</dt>
+                <dd>{t.start ? fmtRange(t.start, t.end, lang) : <span className="na">{tr("na")}</span>}</dd>
               </div>
               <div>
-                <dt>Status</dt>
-                <dd>{t.unconfirmed ? "⚠ Belum dikonfirmasi" : "✓ Terkonfirmasi"}</dd>
+                <dt>{tr("detail.status")}</dt>
+                <dd>{t.unconfirmed ? `⚠ ${tr("common.unconfirmed")}` : `✓ ${tr("common.confirmed")}`}</dd>
               </div>
               <div>
-                <dt>Venue</dt>
+                <dt>{tr("detail.venue")}</dt>
                 <dd><Val v={t.venue} /></dd>
               </div>
               <div>
-                <dt>Kota</dt>
+                <dt>{tr("detail.city")}</dt>
                 <dd><Val v={t.city || null} /></dd>
               </div>
               <div>
-                <dt>Provinsi</dt>
+                <dt>{tr("detail.province")}</dt>
                 <dd><Val v={t.province || null} /></dd>
               </div>
               <div>
-                <dt>Penyelenggara</dt>
+                <dt>{tr("detail.organizer")}</dt>
                 <dd><Val v={t.organizer} /></dd>
               </div>
             </dl>
             {t.notes && <p className="notes">{t.notes}</p>}
-            <h2 className="sec-sub">Kategori</h2>
+            <h2 className="sec-sub">{tr("detail.categories")}</h2>
             {t.categories.length ? (
               <div className="dgrid">
                 {t.categories.map((c, i) => (
@@ -166,62 +170,58 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
                 ))}
               </div>
             ) : (
-              <p className="na">Kategori: {NA}</p>
+              <p className="na">{tr("na.category")}</p>
             )}
           </section>
 
           <section className={`event-panel sec${ready && active === "bagan" ? " is-on" : ""}`} id="bagan" role="tabpanel" aria-labelledby="tab-bagan">
-            <h2>Bagan</h2>
-            <EmptyTab>
-              Bagan pertandingan untuk turnamen ini belum dipublikasikan.
-            </EmptyTab>
+            <h2>{tr("detail.bracket")}</h2>
+            <EmptyTab>{tr("detail.bracketEmpty")}</EmptyTab>
           </section>
 
           <section className={`event-panel sec${ready && active === "hasil" ? " is-on" : ""}`} id="hasil" role="tabpanel" aria-labelledby="tab-hasil">
-            <h2>Hasil</h2>
-            <EmptyTab>
-              Hasil pertandingan untuk turnamen ini belum dipublikasikan.
-            </EmptyTab>
+            <h2>{tr("detail.results")}</h2>
+            <EmptyTab>{tr("detail.resultsEmpty")}</EmptyTab>
           </section>
 
           <section className={`event-panel sec${ready && active === "info" ? " is-on" : ""}`} id="info" role="tabpanel" aria-labelledby="tab-info">
-            <h2>Pendaftaran</h2>
+            <h2>{tr("detail.registration")}</h2>
             <dl className="kv">
               <div>
-                <dt>Biaya pendaftaran</dt>
+                <dt>{tr("detail.fee")}</dt>
                 <dd><Val v={t.fee} /></dd>
               </div>
               <div>
-                <dt>Batas pendaftaran</dt>
+                <dt>{tr("detail.deadline")}</dt>
                 <dd><Deadline t={t} today={today} /></dd>
               </div>
               <div>
-                <dt>Kontak</dt>
+                <dt>{tr("detail.contact")}</dt>
                 <dd><Val v={t.contact} /></dd>
               </div>
             </dl>
-            <h2 className="sec-sub">Sumber</h2>
+            <h2 className="sec-sub">{tr("detail.sources")}</h2>
             {t.sources.length ? (
               <div className="sources">
                 {t.sources.map((u, i) => {
-                  const label = t.sources.length > 1 ? `Sumber ${i + 1}` : "Sumber";
+                  const label = t.sources.length > 1 ? tr("common.sourceN", { n: i + 1 }) : tr("common.sourceOne");
                   const href = safeUrl(u);
                   return href ? (
                     <a key={i} className="src" href={href} target="_blank" rel="noopener noreferrer">
                       {label} <span aria-hidden="true">↗</span>
-                      <span className="sr"> (tab baru)</span>
+                      <span className="sr">{tr("common.newTab")}</span>
                     </a>
                   ) : (
-                    <span key={i} className="src text" title="Sumber non-web">
+                    <span key={i} className="src text" title={tr("common.nonWebSource")}>
                       {label}: {u}
                     </span>
                   );
                 })}
               </div>
             ) : (
-              <p className="na">{NA}</p>
+              <p className="na">{tr("na")}</p>
             )}
-            {t.dateFound && <div className="found">Ditemukan {fmtDay(t.dateFound)}</div>}
+            {t.dateFound && <div className="found">{tr("detail.found", { date: fmtDay(t.dateFound, lang) })}</div>}
           </section>
         </div>
       </div>
@@ -230,9 +230,10 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
 }
 
 function EmptyTab({ children }: { children: string }) {
+  const { t: tr } = useI18n();
   return (
     <div className="empty-state">
-      <h3>Belum tersedia</h3>
+      <h3>{tr("detail.unavailable")}</h3>
       <p>{children}</p>
     </div>
   );

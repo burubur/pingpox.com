@@ -1,23 +1,26 @@
 // Presentational pieces shared by the list cards and the detail page.
 // They take `today` as a prop, so they render the same on the server and the client.
 import {
-  NA, fmtDay, fmtRange, daysBetween, isLive, isPast, placeLine,
+  fmtDay, fmtRange, daysBetween, isLive, isPast, placeLine,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
 import Countdown from "./Countdown";
+import { useI18n } from "./I18nProvider";
 
-/** An optional text value, or the "Belum diumumkan" placeholder. */
+/** An optional text value, or the "not announced" placeholder. */
 export function Val({ v }: { v: string | null }) {
-  return v === null ? <span className="na">{NA}</span> : <>{v}</>;
+  const { t } = useI18n();
+  return v === null ? <span className="na">{t("na")}</span> : <>{v}</>;
 }
 
 export function EventDate({ t }: { t: Tournament }) {
+  const { t: tr, lang } = useI18n();
   return (
     <div className="when">
       {t.start ? (
-        <span className="date">📅 {fmtRange(t.start, t.end)}</span>
+        <span className="date">📅 {fmtRange(t.start, t.end, lang)}</span>
       ) : (
-        <span className="date nodate">📅 Tanggal belum diumumkan</span>
+        <span className="date nodate">📅 {tr("na.date")}</span>
       )}
     </div>
   );
@@ -25,6 +28,7 @@ export function EventDate({ t }: { t: Tournament }) {
 
 export function Place({ t }: { t: Tournament }) {
   const loc = placeLine(t);
+  const { t: tr } = useI18n();
   return (
     <p className="place">
       {t.venue && (
@@ -33,38 +37,40 @@ export function Place({ t }: { t: Tournament }) {
           <br />
         </>
       )}
-      {loc || <span className="na">Lokasi {NA.toLowerCase()}</span>}
+      {loc || <span className="na">{tr("na.location")}</span>}
     </p>
   );
 }
 
 export function Badges({ t, today }: { t: Tournament; today: DayKey }) {
+  const { t: tr } = useI18n();
   return (
     <div className="chipsrow">
-      {isLive(t, today) && <span className="badge b-live">● Sedang berlangsung</span>}
-      {t.sample && <span className="badge b-sample">Contoh data / sample</span>}
+      {isLive(t, today) && <span className="badge b-live">● {tr("common.live")}</span>}
+      {t.sample && <span className="badge b-sample">{tr("common.sample")}</span>}
       {t.unconfirmed ? (
-        <span className="badge b-unconf">⚠ Belum dikonfirmasi</span>
+        <span className="badge b-unconf">⚠ {tr("common.unconfirmed")}</span>
       ) : (
-        <span className="badge b-conf">✓ Terkonfirmasi</span>
+        <span className="badge b-conf">✓ {tr("common.confirmed")}</span>
       )}
-      {isPast(t, today) && <span className="badge b-past">Sudah lewat</span>}
+      {isPast(t, today) && <span className="badge b-past">{tr("common.past")}</span>}
     </div>
   );
 }
 
 export function Deadline({ t, today }: { t: Tournament; today: DayKey }) {
+  const { t: tr, lang } = useI18n();
   if (!t.deadline) return <Val v={t.deadlineText} />;
   const d = daysBetween(today, t.deadline);
   return (
     <>
-      {fmtDay(t.deadline)}
+      {fmtDay(t.deadline, lang)}
       {d < 0 ? (
-        <span className="flag closed">Pendaftaran ditutup</span>
+        <span className="flag closed">{tr("event.deadlineClosed")}</span>
       ) : d === 0 ? (
-        <span className="flag soon">Hari ini terakhir</span>
+        <span className="flag soon">{tr("event.deadlineToday")}</span>
       ) : d <= 7 ? (
-        <span className="flag soon">{d} hari lagi</span>
+        <span className="flag soon">{tr("event.deadlineDays", { n: d })}</span>
       ) : null}
     </>
   );
@@ -72,11 +78,12 @@ export function Deadline({ t, today }: { t: Tournament; today: DayKey }) {
 
 /** Countdown (for events that have not started) plus the category badge grid. */
 export function Side({ t, today }: { t: Tournament; today: DayKey }) {
+  const { t: tr } = useI18n();
   return (
     <div className="side">
       {t.start && t.start > today && <Countdown start={t.start} />}
       {t.categories.length ? (
-        <div className="divs" aria-label="Kategori / divisi">
+        <div className="divs" aria-label={tr("event.categoryDivision")}>
           {t.categories.map((c, i) => (
             <div className="div" key={i}>
               <span>{c}</span>
@@ -86,7 +93,7 @@ export function Side({ t, today }: { t: Tournament; today: DayKey }) {
         </div>
       ) : (
         <div className="divs empty">
-          <div className="div">Kategori: {NA}</div>
+          <div className="div">{tr("na.category")}</div>
         </div>
       )}
     </div>

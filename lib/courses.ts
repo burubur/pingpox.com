@@ -5,6 +5,9 @@ import { safeUrl } from "./tournament";
 /** Course packages and the player evaluation service. Details come only from the owner. */
 export const COURSES_FILE = path.join(process.cwd(), "data", "courses.json");
 
+/** Default (Indonesian) name of the evaluation service. The page shows it translated. */
+export const DEFAULT_EVALUATION_NAME = "Evaluasi Pemain";
+
 export type CoursePackage = {
   id: string;
   name: string;
@@ -51,7 +54,7 @@ export function getCourses(): Courses {
     bookingUrl: booking ? safeUrl(booking) : null,
     packages,
     evaluation: {
-      name: str(ev.name) ?? "Evaluasi Pemain",
+      name: str(ev.name) ?? DEFAULT_EVALUATION_NAME,
       comingSoon: ev.coming_soon !== false,
       description: str(ev.description),
     },

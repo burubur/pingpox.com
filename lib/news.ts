@@ -33,6 +33,8 @@ export type ScheduleNotice = {
   eventHref: string;
   /** Inclusive range from the tournament row, so the list can relabel after build. */
   start: DayKey;
+  /** Raw end date (may equal or precede start), for formatting `when` in either language. */
+  end: DayKey | null;
   last: DayKey;
   live: boolean;
 };
@@ -121,6 +123,7 @@ export function scheduleNotices(tournaments: Tournament[], today: DayKey): Sched
         source,
         eventHref: eventHref(t),
         start: t.start!,
+        end: t.end,
         last: t.last!,
         live: t.start! <= today && t.last! >= today,
       };
@@ -136,12 +139,13 @@ export type NewsStory = {
   kind: "berita" | "jadwal";
   title: string;
   published: DayKey | null;
-  kicker: string;
   paragraphs: string[];
   source: string | null;
   eventHref: string | null;
   city: string | null;
   when: string | null;
+  /** Set for schedule notices; the view formats the dates and builds the text in the visitor's language. */
+  notice: { start: DayKey; end: DayKey | null } | null;
 };
 
 export function storyFromArticle(article: NewsArticle): NewsStory {
@@ -149,30 +153,25 @@ export function storyFromArticle(article: NewsArticle): NewsStory {
     kind: "berita",
     title: article.title,
     published: article.published,
-    kicker: "Berita",
     paragraphs: article.paragraphs.length ? article.paragraphs : article.summary ? [article.summary] : [],
     source: article.source,
     eventHref: null,
     city: null,
     when: null,
+    notice: null,
   };
 }
 
 export function storyFromNotice(notice: ScheduleNotice): NewsStory {
-  const city = notice.city ?? "belum diumumkan";
   return {
     kind: "jadwal",
     title: notice.title,
     published: notice.published,
-    kicker: notice.live ? "Berlangsung" : "Pengumuman jadwal",
-    paragraphs: [
-      `${notice.title} tercatat di jadwal PingpoX.`,
-      `Tanggal: ${notice.when}.`,
-      `Kota: ${city}.`,
-    ],
+    paragraphs: [],
     source: notice.source,
     eventHref: notice.eventHref,
     city: notice.city,
     when: notice.when,
+    notice: { start: notice.start, end: notice.end },
   };
 }

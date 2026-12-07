@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { T } from "@/components/I18nProvider";
 import { getRankings } from "@/lib/rankings";
 
 const TITLE = "Peringkat";
@@ -18,18 +19,18 @@ export default function RankingsPage() {
       <div className="hub-head">
         <div className="wrap hub-head-row">
           <div>
-            <p className="lbl">Kompetisi</p>
-            <h1 className="page-title">Peringkat</h1>
+            <p className="lbl"><T k="rankings.kicker" /></p>
+            <h1 className="page-title"><T k="rankings.title" /></h1>
           </div>
-          <p className="hub-count">{entries.length === 0 ? "Belum ada data" : `${entries.length} pemain`}</p>
+          <p className="hub-count">{entries.length === 0 ? <T k="common.noData" /> : <T k="rankings.count" v={{ n: entries.length }} />}</p>
         </div>
       </div>
       <main className="wrap hub-main">
         {entries.length === 0 ? (
           <div className="empty-state">
             <div className="big" aria-hidden="true">🏓</div>
-            <h3>Data peringkat segera hadir</h3>
-            <p>Peringkat hanya ditampilkan dari sumber resmi yang dicantumkan.</p>
+            <h3><T k="rankings.emptyTitle" /></h3>
+            <p><T k="rankings.emptyText" /></p>
           </div>
         ) : (
           <>
@@ -40,15 +41,19 @@ export default function RankingsPage() {
                     <div className="kursus-body">
                       <p className="lbl">#{e.rank}</p>
                       <h3>{e.name}</h3>
-                      {e.points !== null ? <p className="kursus-meta">{e.points} poin</p> : null}
+                      {e.points !== null ? (
+                        <p className="kursus-meta">
+                          <T k="rankings.points" v={{ n: e.points }} />
+                        </p>
+                      ) : null}
                     </div>
                   </article>
                 </li>
               ))}
             </ol>
             <p className="hub-where">
-              {source ? `Sumber: ${source}` : "Sumber belum dicantumkan"}
-              {updatedAt ? ` · diperbarui ${updatedAt}` : ""}
+              {source ? <T k="common.source" v={{ source }} /> : <T k="common.sourceMissing" />}
+              {updatedAt ? <T k="common.updated" v={{ date: updatedAt }} /> : null}
             </p>
           </>
         )}

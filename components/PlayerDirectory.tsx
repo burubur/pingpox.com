@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { genderLabel, type Player, type PlayerGender } from "@/lib/player";
+import type { MessageKey } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 
 type GenderFilter = "" | PlayerGender;
 
-const GENDER_OPTIONS: { value: GenderFilter; label: string }[] = [
-  { value: "", label: "Semua" },
-  { value: "putra", label: "Putra" },
-  { value: "putri", label: "Putri" },
+const GENDER_OPTIONS: { value: GenderFilter; label: MessageKey }[] = [
+  { value: "", label: "players.genderAll" },
+  { value: "putra", label: "players.male" },
+  { value: "putri", label: "players.female" },
 ];
 
 function sortId(values: Set<string>) {
@@ -17,6 +19,7 @@ function sortId(values: Set<string>) {
 }
 
 export function PlayerDirectory({ players }: { players: Player[] }) {
+  const { t, lang } = useI18n();
   const [q, setQ] = useState("");
   const [gender, setGender] = useState<GenderFilter>("");
   const [province, setProvince] = useState("");
@@ -36,7 +39,7 @@ export function PlayerDirectory({ players }: { players: Player[] }) {
     if (province && player.province !== province) return false;
     if (category && player.category !== category) return false;
     if (!query) return true;
-    const haystack = [player.name, player.province, player.category, genderLabel(player.gender)]
+    const haystack = [player.name, player.province, player.category, genderLabel(player.gender, lang)]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -51,43 +54,43 @@ export function PlayerDirectory({ players }: { players: Player[] }) {
       <div className="hub-head">
         <div className="wrap hub-head-row">
           <div>
-            <p className="lbl">Direktori</p>
-            <h1 className="page-title">Pemain</h1>
+            <p className="lbl">{t("players.kicker")}</p>
+            <h1 className="page-title">{t("players.title")}</h1>
           </div>
-          <p className="hub-count">{noSource ? "Belum ada data" : `${rows.length} pemain`}</p>
+          <p className="hub-count">{noSource ? t("common.noData") : t("players.count", { n: rows.length })}</p>
         </div>
       </div>
       <div className="hub-tools">
         <div className="wrap hub-tools-row">
           <label className="search">
-            <span className="sr">Cari pemain</span>
+            <span className="sr">{t("players.search")}</span>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-4-4" />
             </svg>
             <input
               type="search"
-              placeholder="Cari nama, provinsi, atau kategori…"
+              placeholder={t("players.searchPlaceholder")}
               autoComplete="off"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
-          <section className="filters player-filters" aria-label="Filter pemain">
+          <section className="filters player-filters" aria-label={t("players.filters")}>
             <div className="f">
-              <label className="lbl" htmlFor="f-gender">Gender</label>
+              <label className="lbl" htmlFor="f-gender">{t("players.gender")}</label>
               <select id="f-gender" value={gender} onChange={(e) => setGender(e.target.value as GenderFilter)}>
                 {GENDER_OPTIONS.map((option) => (
                   <option key={option.value || "all"} value={option.value}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </select>
             </div>
             <div className="f">
-              <label className="lbl" htmlFor="f-province">Provinsi</label>
+              <label className="lbl" htmlFor="f-province">{t("players.province")}</label>
               <select id="f-province" value={province} onChange={(e) => setProvince(e.target.value)}>
-                <option value="">Semua provinsi</option>
+                <option value="">{t("players.provinceAll")}</option>
                 {options.provinces.map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -96,9 +99,9 @@ export function PlayerDirectory({ players }: { players: Player[] }) {
               </select>
             </div>
             <div className="f">
-              <label className="lbl" htmlFor="f-category">Kategori</label>
+              <label className="lbl" htmlFor="f-category">{t("players.category")}</label>
               <select id="f-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Semua kategori</option>
+                <option value="">{t("players.categoryAll")}</option>
                 {options.categories.map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -113,11 +116,9 @@ export function PlayerDirectory({ players }: { players: Player[] }) {
         {rows.length === 0 ? (
           <div className="empty-state">
             <div className="big" aria-hidden="true">🏓</div>
-            <h2>{noSource || !filtered ? "Data pemain segera hadir" : "Tidak ada pemain yang cocok"}</h2>
+            <h2>{noSource || !filtered ? t("players.soonTitle") : t("players.noMatchTitle")}</h2>
             <p>
-              {noSource
-                ? "Direktori ini masih kosong. Nama, foto, dan kontak pemain tidak ditampilkan."
-                : "Coba kata kunci atau filter yang lain."}
+              {noSource ? t("players.soonText") : t("players.noMatchText")}
             </p>
           </div>
         ) : (
@@ -130,7 +131,7 @@ export function PlayerDirectory({ players }: { players: Player[] }) {
                   </span>
                   <span className="player-copy">
                     <strong>{player.name}</strong>
-                    <span>{[genderLabel(player.gender), player.province, player.category].filter(Boolean).join(" · ") || "Kategori belum diisi"}</span>
+                    <span>{[genderLabel(player.gender, lang), player.province, player.category].filter(Boolean).join(" · ") || t("players.categoryNa")}</span>
                   </span>
                 </Link>
               </li>

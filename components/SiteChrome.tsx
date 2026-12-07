@@ -2,7 +2,9 @@
 
 import { CALENDAR_HREF, isChromeLive, LIST_HREF, upcomingChrome, type ChromeEvent } from "@/lib/chrome";
 import { useToday } from "@/lib/use-today";
-import type { DayKey } from "@/lib/tournament";
+import { fmtRange, type DayKey } from "@/lib/tournament";
+import type { Lang } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 import { Logo } from "./Logo";
 
 export function SiteFooter({
@@ -10,11 +12,13 @@ export function SiteFooter({
   events,
   buildDay,
 }: {
-  updated: string | null;
+  updated: Record<Lang, string | null>;
   events: ChromeEvent[];
   buildDay: DayKey;
 }) {
   const today = useToday(buildDay);
+  const { t, lang } = useI18n();
+  const updatedText = updated[lang];
   const upcoming = upcomingChrome(events, today).slice(0, 4);
   return (
     <footer id="tentang">
@@ -24,53 +28,53 @@ export function SiteFooter({
             <a className="logo" href="/">
               <Logo />
             </a>
-            <p>Jadwal turnamen tenis meja di Indonesia, dikumpulkan dari sumber publik.</p>
+            <p>{t("foot.tagline")}</p>
           </div>
           <div className="foot-col">
-            <h2>Turnamen</h2>
+            <h2>{t("foot.events")}</h2>
             <ul>
               <li>
-                <a href={LIST_HREF}>Daftar</a>
+                <a href={LIST_HREF}>{t("foot.list")}</a>
               </li>
               <li>
-                <a href={CALENDAR_HREF}>Kalender</a>
-              </li>
-            </ul>
-            <h2>Pemain</h2>
-            <ul>
-              <li>
-                <a href="/pemain">Direktori</a>
+                <a href={CALENDAR_HREF}>{t("foot.calendar")}</a>
               </li>
             </ul>
-            <h2>Peringkat</h2>
+            <h2>{t("foot.players")}</h2>
             <ul>
               <li>
-                <a href="/peringkat">Peringkat pemain</a>
+                <a href="/pemain">{t("foot.directory")}</a>
               </li>
             </ul>
-            <h2>Hasil</h2>
+            <h2>{t("foot.rankings")}</h2>
             <ul>
               <li>
-                <a href="/hasil">Hasil pertandingan</a>
+                <a href="/peringkat">{t("foot.playerRankings")}</a>
               </li>
             </ul>
-            <h2>Kursus</h2>
+            <h2>{t("foot.results")}</h2>
             <ul>
               <li>
-                <a href="/kursus">Paket &amp; evaluasi</a>
+                <a href="/hasil">{t("foot.matchResults")}</a>
               </li>
             </ul>
-            <h2>Berita</h2>
+            <h2>{t("foot.courses")}</h2>
             <ul>
               <li>
-                <a href="/berita">Daftar</a>
+                <a href="/kursus">{t("foot.packagesEval")}</a>
+              </li>
+            </ul>
+            <h2>{t("foot.news")}</h2>
+            <ul>
+              <li>
+                <a href="/berita">{t("foot.list")}</a>
               </li>
             </ul>
           </div>
           <div className="foot-col">
-            <h2>Mendatang</h2>
+            <h2>{t("foot.upcoming")}</h2>
             {upcoming.length === 0 ? (
-              <p>Belum ada turnamen mendatang di jadwal ini.</p>
+              <p>{t("foot.noUpcoming")}</p>
             ) : (
               <ul>
                 {upcoming.map((event) => (
@@ -78,8 +82,8 @@ export function SiteFooter({
                     <a href={event.href}>
                       {event.name}
                       <small>
-                        {event.when}
-                        {isChromeLive(event, today) ? " · berlangsung" : ""}
+                        {fmtRange(event.start, event.end, lang)}
+                        {isChromeLive(event, today) ? t("foot.ongoing") : ""}
                       </small>
                     </a>
                   </li>
@@ -88,12 +92,12 @@ export function SiteFooter({
             )}
           </div>
           <div className="foot-col">
-            <h2>Data</h2>
+            <h2>{t("foot.data")}</h2>
             <p>
-              Data dari <code>tournaments.json</code>, dikumpulkan dari sumber publik. Info bisa berubah; konfirmasi ke
-              panitia sebelum mendaftar.
+              {t("foot.dataFrom")} <code>tournaments.json</code>
+              {t("foot.dataSources")} {t("foot.dataNote")}
             </p>
-            <p>{updated ? `Terakhir diperbarui: ${updated}` : "Terakhir diperbarui: —"}</p>
+            <p>{t("foot.updated", { date: updatedText ?? "—" })}</p>
           </div>
         </div>
       </div>

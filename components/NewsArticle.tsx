@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { NewsStory } from "@/lib/news";
 import { useToday } from "@/lib/use-today";
-import { fmtDay, type DayKey } from "@/lib/tournament";
+import { fmtDay, fmtRange, type DayKey } from "@/lib/tournament";
+import type { MessageKey } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 
 const TABS = [
-  { id: "isi", label: "Isi" },
-  { id: "sumber", label: "Sumber" },
-] as const;
+  { id: "isi", label: "news.tabContent" },
+  { id: "sumber", label: "news.tabSource" },
+] as const satisfies readonly { id: string; label: MessageKey }[];
 
 type TabId = (typeof TABS)[number]["id"];
 
@@ -26,7 +28,21 @@ export function NewsArticleView({
 }) {
   const [tab, setTab] = useState<TabId>("isi");
   const today = useToday(buildDay);
-  const kicker = start && last ? (start <= today && last >= today ? "Berlangsung" : "Pengumuman jadwal") : story.kicker;
+  const { t, lang } = useI18n();
+  const kicker =
+    start && last
+      ? start <= today && last >= today
+        ? t("news.ongoing")
+        : t("news.notices")
+      : t("news.title");
+  const when = story.notice ? fmtRange(story.notice.start, story.notice.end, lang) : story.when;
+  const paragraphs = story.notice
+    ? [
+        t("news.noticeLine1", { title: story.title }),
+        t("news.noticeLine2", { when: when ?? "" }),
+        t("news.noticeLine3", { city: story.city ?? t("news.noticeCityNa") }),
+      ]
+    : story.paragraphs;
 
   const onTabKey = (e: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     let next = index;
@@ -46,7 +62,7 @@ export function NewsArticleView({
     <>
       <div className="backbar">
         <div className="wrap">
-          <Link href="/berita">‹ Daftar berita</Link>
+          <Link href="/berita">{t("news.backList")}</Link>
         </div>
       </div>
       <header className="hero player-hero">
@@ -54,14 +70,14 @@ export function NewsArticleView({
           <p className="lbl">{kicker}</p>
           <h1>{story.title}</h1>
           <p className="player-meta">
-            {story.published ? fmtDay(story.published) : "Tanggal belum diisi"}
+            {story.published ? fmtDay(story.published, lang) : t("news.dateNotSet")}
             {story.city ? ` · ${story.city}` : ""}
-            {story.when ? ` · ${story.when}` : ""}
+            {when ? ` · ${when}` : ""}
           </p>
         </div>
       </header>
       <div className="tabs">
-        <div className="wrap" role="tablist" aria-label="Bagian berita">
+        <div className="wrap" role="tablist" aria-label={t("news.sections")}>
           {TABS.map((item, index) => (
             <button
               key={item.id}
@@ -75,26 +91,26 @@ export function NewsArticleView({
               onClick={() => setTab(item.id)}
               onKeyDown={(e) => onTabKey(e, index)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
       </div>
       <main className="wrap detail-end">
         <div id="isi" role="tabpanel" aria-labelledby="tab-isi" hidden={tab !== "isi"}>
-          {story.paragraphs.length === 0 ? (
+          {paragraphs.length === 0 ? (
             <div className="empty-state">
-              <h2>Isi belum tersedia</h2>
-              <p>Artikel ini belum memiliki teks.</p>
+              <h2>{t("news.noBodyTitle")}</h2>
+              <p>{t("news.noBodyText")}</p>
             </div>
           ) : (
             <div className="news-body">
-              {story.paragraphs.map((paragraph) => (
+              {paragraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
               {story.eventHref ? (
                 <p>
-                  <Link href={story.eventHref}>Lihat di jadwal</Link>
+                  <Link href={story.eventHref}>{t("news.viewInSchedule")}</Link>
                 </p>
               ) : null}
             </div>
@@ -109,7 +125,7 @@ export function NewsArticleView({
             </p>
           ) : (
             <div className="empty-state">
-              <h2>Belum ada tautan sumber</h2>
+              <h2>{t("news.noSource")}</h2>
             </div>
           )}
         </div>
