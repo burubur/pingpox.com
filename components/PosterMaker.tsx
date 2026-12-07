@@ -41,6 +41,11 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lo > 0 ? text.slice(0, lo) + ell : ell;
 }
 
+/** Mark a line as cut even when the line itself still fits the column. */
+function ellipsizeCut(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  return ellipsize(ctx, `${text}…`, maxWidth);
+}
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -92,7 +97,7 @@ function fitLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
   if (lines.length <= maxLines) return lines;
   const kept = lines.slice(0, maxLines);
   // Content was dropped, so the last visible line must show an ellipsis even if that line itself fits.
-  kept[maxLines - 1] = ellipsize(ctx, `${kept[maxLines - 1]}…`, maxWidth);
+  kept[maxLines - 1] = ellipsizeCut(ctx, kept[maxLines - 1], maxWidth);
   return kept;
 }
 
@@ -136,7 +141,7 @@ function fitCategories(
       if (partial.length < group.length) {
         const last = partial[partial.length - 1];
         const maxW = last.x === PAD_X ? CONTENT_W : contW;
-        last.text = ellipsize(ctx, last.text, maxW);
+        last.text = ellipsizeCut(ctx, last.text, maxW);
       }
       lines.push(...partial);
       return { lines, hidden: restAfter };
