@@ -154,7 +154,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 
 ### Event/tournament management
 
-- [ ] Poster creation for social media ads and publication
+- [ ] Poster creation for social media ads and publication. **In progress**: `/poster` MVP generates a downloadable PNG poster plus caption from `data/tournaments.json` (ID/EN); templates, aspect ratios and direct publishing not done yet
 - [ ] Opening event registration
 - [ ] Registration handling
 - [ ] Payment handling
