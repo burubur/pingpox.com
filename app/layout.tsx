@@ -4,6 +4,7 @@ import Script from "next/script";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import { GoatCounterPageviews } from "@/components/GoatCounter";
+import { I18nProvider } from "@/components/I18nProvider";
 import { SiteFooter } from "@/components/SiteChrome";
 import { SiteHeader } from "@/components/SiteNav";
 import { GOATCOUNTER_ENDPOINT, GOATCOUNTER_SCRIPT_SRC } from "@/lib/goatcounter";
@@ -31,15 +32,17 @@ export const viewport: Viewport = { themeColor: "#0b0c10", width: "device-width"
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const data = getSiteData();
-  const updated = fmtUpdated(data.updatedAt);
+  const updated = { id: fmtUpdated(data.updatedAt, "id"), en: fmtUpdated(data.updatedAt, "en") };
   const buildDay = todayKey("Asia/Jakarta");
   const events = chromeCandidates(data.tournaments);
   return (
     <html lang="id" className={`${body.variable} ${cond.variable}`}>
       <body>
-        <SiteHeader />
-        {children}
-        <SiteFooter updated={updated} events={events} buildDay={buildDay} />
+        <I18nProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter updated={updated} events={events} buildDay={buildDay} />
+        </I18nProvider>
         <SpeedInsights />
         <Analytics />
         <Script

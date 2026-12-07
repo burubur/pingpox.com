@@ -1,3 +1,5 @@
+import type { Lang } from "./i18n";
+
 export type PlayerGender = "putra" | "putri";
 
 export type PlayerMatch = {
@@ -19,8 +21,8 @@ export type Player = {
   history: PlayerMatch[];
 };
 
-export function genderLabel(gender: PlayerGender | null): string | null {
-  if (gender === "putra") return "Putra";
-  if (gender === "putri") return "Putri";
+export function genderLabel(gender: PlayerGender | null, lang: Lang = "id"): string | null {
+  if (gender === "putra") return lang === "en" ? "Men" : "Putra";
+  if (gender === "putri") return lang === "en" ? "Women" : "Putri";
   return null;
 }

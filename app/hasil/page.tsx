@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { T } from "@/components/I18nProvider";
 import { getResults } from "@/lib/results";
 
 const TITLE = "Hasil";
@@ -18,18 +19,18 @@ export default function ResultsPage() {
       <div className="hub-head">
         <div className="wrap hub-head-row">
           <div>
-            <p className="lbl">Kompetisi</p>
-            <h1 className="page-title">Hasil</h1>
+            <p className="lbl"><T k="results.kicker" /></p>
+            <h1 className="page-title"><T k="results.title" /></h1>
           </div>
-          <p className="hub-count">{matches.length === 0 ? "Belum ada data" : `${matches.length} pertandingan`}</p>
+          <p className="hub-count">{matches.length === 0 ? <T k="common.noData" /> : <T k="results.count" v={{ n: matches.length }} />}</p>
         </div>
       </div>
       <main className="wrap hub-main">
         {matches.length === 0 ? (
           <div className="empty-state">
             <div className="big" aria-hidden="true">🏓</div>
-            <h3>Data hasil segera hadir</h3>
-            <p>Hasil pertandingan hanya ditampilkan dari sumber resmi yang dicantumkan.</p>
+            <h3><T k="results.emptyTitle" /></h3>
+            <p><T k="results.emptyText" /></p>
           </div>
         ) : (
           <>
@@ -38,7 +39,7 @@ export default function ResultsPage() {
                 <li key={m.id}>
                   <article className="kursus-card">
                     <div className="kursus-body">
-                      <p className="lbl">{m.round ?? "Pertandingan"}</p>
+                      <p className="lbl">{m.round ?? <T k="results.match" />}</p>
                       <h3>
                         {m.sideA} vs {m.sideB}
                       </h3>
@@ -50,8 +51,8 @@ export default function ResultsPage() {
               ))}
             </ol>
             <p className="hub-where">
-              {source ? `Sumber: ${source}` : "Sumber belum dicantumkan"}
-              {updatedAt ? ` · diperbarui ${updatedAt}` : ""}
+              {source ? <T k="common.source" v={{ source }} /> : <T k="common.sourceMissing" />}
+              {updatedAt ? <T k="common.updated" v={{ date: updatedAt }} /> : null}
             </p>
           </>
         )}

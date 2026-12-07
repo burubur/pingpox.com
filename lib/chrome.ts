@@ -1,7 +1,6 @@
 import {
   compareByStart,
   eventHref,
-  fmtRange,
   placeLine,
   type DayKey,
   type Tournament,
@@ -11,7 +10,9 @@ import {
 export type ChromeEvent = {
   href: string;
   name: string;
-  when: string;
+  /** Raw dates; the shell formats them in the visitor's language. */
+  end: DayKey | null;
+  /** "City, Province", or "" when the location is not announced. */
   place: string;
   start: DayKey;
   last: DayKey;
@@ -30,8 +31,8 @@ export function chromeCandidates(tournaments: Tournament[]): ChromeEvent[] {
     .map((t) => ({
       href: eventHref(t),
       name: t.name,
-      when: fmtRange(t.start, t.end),
-      place: placeLine(t) || "Lokasi belum diumumkan",
+      end: t.end,
+      place: placeLine(t),
       start: t.start as DayKey,
       last: t.last as DayKey,
       unconfirmed: t.unconfirmed,

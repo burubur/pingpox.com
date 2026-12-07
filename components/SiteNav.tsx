@@ -3,10 +3,34 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LIST_HREF } from "@/lib/chrome";
+import { LANGS } from "@/lib/i18n";
+import { useI18n } from "./I18nProvider";
 import { Logo } from "./Logo";
+
+/** ID / EN toggle. Shown in the bar from 480px up, and inside the open menu below that. */
+function LangSwitch({ className }: { className: string }) {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <div className={className} role="group" aria-label={t("lang.label")}>
+      {LANGS.map((code) => (
+        <button
+          key={code}
+          type="button"
+          lang={code}
+          aria-pressed={lang === code}
+          aria-label={t(code === "id" ? "lang.id" : "lang.en")}
+          onClick={() => setLang(code)}
+        >
+          {code.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function SiteHeader() {
   const path = usePathname();
+  const { t } = useI18n();
   const [mobile, setMobile] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -59,12 +83,12 @@ export function SiteHeader() {
   return (
     <header className={`nav${mobile ? " menu-open" : ""}`} ref={headerRef}>
       <div className="wrap nav-bar">
-        <a className="logo" href="/" aria-label="Beranda PingpoX" onClick={close}>
+        <a className="logo" href="/" aria-label={t("nav.homeAria")} onClick={close}>
           <Logo />
         </a>
-        <nav className="navlinks" id={navId} aria-label="Utama" ref={navRef}>
+        <nav className="navlinks" id={navId} aria-label={t("nav.main")} ref={navRef}>
           <a href="/" className={onHome ? "on" : undefined} aria-current={onHome ? "page" : undefined} onClick={close}>
-            Beranda
+            {t("nav.home")}
           </a>
           <a
             href={LIST_HREF}
@@ -72,7 +96,7 @@ export function SiteHeader() {
             aria-current={onEvents ? "page" : undefined}
             onClick={close}
           >
-            Turnamen
+            {t("nav.events")}
           </a>
           <a
             href="/pemain"
@@ -80,7 +104,7 @@ export function SiteHeader() {
             aria-current={onPlayers ? "page" : undefined}
             onClick={close}
           >
-            Pemain
+            {t("nav.players")}
           </a>
           <a
             href="/peringkat"
@@ -88,7 +112,7 @@ export function SiteHeader() {
             aria-current={onRankings ? "page" : undefined}
             onClick={close}
           >
-            Peringkat
+            {t("nav.rankings")}
           </a>
           <a
             href="/hasil"
@@ -96,7 +120,7 @@ export function SiteHeader() {
             aria-current={onResults ? "page" : undefined}
             onClick={close}
           >
-            Hasil
+            {t("nav.results")}
           </a>
           <a
             href="/kursus"
@@ -104,16 +128,18 @@ export function SiteHeader() {
             aria-current={onCourses ? "page" : undefined}
             onClick={close}
           >
-            Kursus
+            {t("nav.courses")}
           </a>
+          <LangSwitch className="langsw langsw-menu" />
         </nav>
         <form className="navsearch" action={LIST_HREF} method="get" role="search">
           <label>
-            <span className="sr">Cari turnamen</span>
-            <input type="search" name="q" placeholder="Cari turnamen" autoComplete="off" enterKeyHint="search" />
+            <span className="sr">{t("nav.searchEvents")}</span>
+            <input type="search" name="q" placeholder={t("nav.searchEvents")} autoComplete="off" enterKeyHint="search" />
           </label>
-          <button type="submit">Cari</button>
+          <button type="submit">{t("nav.search")}</button>
         </form>
+        <LangSwitch className="langsw langsw-bar" />
         <button
           ref={toggleBtn}
           type="button"
@@ -128,7 +154,7 @@ export function SiteHeader() {
             });
           }}
         >
-          <span className="sr">{mobile ? "Tutup menu" : "Buka menu"}</span>
+          <span className="sr">{mobile ? t("nav.closeMenu") : t("nav.openMenu")}</span>
           <span className="burger" aria-hidden="true" />
         </button>
       </div>

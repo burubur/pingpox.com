@@ -1,4 +1,5 @@
 // Pure helpers shared by server and client components. No Node or browser APIs here.
+import { DEFAULT_LANG, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS, type Lang } from "./i18n";
 
 /** A calendar day as "YYYY-MM-DD". Compared as strings; never converted through a time zone. */
 export type DayKey = string;
@@ -59,12 +60,9 @@ export type Tournament = {
 };
 
 export const NA = "Belum diumumkan";
-export const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-export const BULAN_PANJANG = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-];
-export const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+export const BULAN = MONTHS_SHORT.id;
+export const BULAN_PANJANG = MONTHS_LONG.id;
+export const HARI = WEEKDAYS.id;
 export const SITE_NAME = "PingpoX";
 
 function blank(v: unknown): boolean {
@@ -138,41 +136,41 @@ export function localMidnight(k: DayKey): number {
   return new Date(y, m, d).getTime();
 }
 
-export function fmtDay(k: DayKey): string {
+export function fmtDay(k: DayKey, lang: Lang = DEFAULT_LANG): string {
   const [y, m, d] = parts(k);
-  return `${d} ${BULAN[m]} ${y}`;
+  return `${d} ${MONTHS_SHORT[lang][m]} ${y}`;
 }
 
-export function fmtMonth(month: string): string {
+export function fmtMonth(month: string, lang: Lang = DEFAULT_LANG): string {
   const [y, m] = month.split("-").map(Number);
-  return `${BULAN_PANJANG[m - 1]} ${y}`;
+  return `${MONTHS_LONG[lang][m - 1]} ${y}`;
 }
 
-export function fmtRange(a: DayKey | null, b: DayKey | null): string {
+export function fmtRange(a: DayKey | null, b: DayKey | null, lang: Lang = DEFAULT_LANG): string {
   if (!a) return NA;
-  if (!b || b <= a) return fmtDay(a);
+  if (!b || b <= a) return fmtDay(a, lang);
   const [ay, am, ad] = parts(a);
   const [by, bm, bd] = parts(b);
-  if (ay === by && am === bm) return `${ad}–${bd} ${BULAN[am]} ${ay}`;
-  if (ay === by) return `${ad} ${BULAN[am]} – ${fmtDay(b)}`;
-  return `${fmtDay(a)} – ${fmtDay(b)}`;
+  if (ay === by && am === bm) return `${ad}–${bd} ${MONTHS_SHORT[lang][am]} ${ay}`;
+  if (ay === by) return `${ad} ${MONTHS_SHORT[lang][am]} – ${fmtDay(b, lang)}`;
+  return `${fmtDay(a, lang)} – ${fmtDay(b, lang)}`;
 }
 
 /** "17 November 2026, 21.04 WIB" for an ISO datetime, or "17 Nov 2026" for a plain date. */
-export function fmtUpdated(v: unknown): string | null {
+export function fmtUpdated(v: unknown, lang: Lang = DEFAULT_LANG): string | null {
   if (blank(v)) return null;
   const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s.trim())) return fmtDay(s.trim());
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s.trim())) return fmtDay(s.trim(), lang);
   const d = new Date(s);
   if (isNaN(d.getTime())) {
     const p = parseDay(s);
-    return p ? fmtDay(p) : s;
+    return p ? fmtDay(p, lang) : s;
   }
   const f = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Jakarta", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(d);
   const get = (t: string) => f.find((x) => x.type === t)?.value ?? "";
-  return `${Number(get("day"))} ${BULAN_PANJANG[Number(get("month")) - 1]} ${get("year")}, ${get("hour")}.${get("minute")} WIB`;
+  return `${Number(get("day"))} ${MONTHS_LONG[lang][Number(get("month")) - 1]} ${get("year")}, ${get("hour")}.${get("minute")} WIB`;
 }
 
 /** Returns the URL only when it is an absolute http(s) URL. */
