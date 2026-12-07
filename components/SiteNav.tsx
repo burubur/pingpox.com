@@ -19,6 +19,7 @@ export function SiteHeader() {
 
   const onCourses = path === "/kursus";
   const onRankings = path === "/peringkat";
+  const onResults = path === "/hasil";
 
   useEffect(() => {
     setMobile(false);
@@ -88,6 +89,14 @@ export function SiteHeader() {
             onClick={close}
           >
             Peringkat
+          </a>
+          <a
+            href="/hasil"
+            className={onResults ? "on" : undefined}
+            aria-current={onResults ? "page" : undefined}
+            onClick={close}
+          >
+            Hasil
           </a>
           <a
             href="/kursus"
