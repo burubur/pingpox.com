@@ -46,8 +46,14 @@ function readFilters(p: URLSearchParams): Filters {
   };
 }
 
-function writeFilters(f: Filters): string {
+/** Query keys this browser owns. Any other param (e.g. lang) is left in the URL. */
+const FILTER_PARAMS = new Set(["tampilan", "q", "lokasi", "bulan", "konfirmasi", "lewat", "kal"]);
+
+function writeFilters(f: Filters, current: URLSearchParams = new URLSearchParams()): string {
   const p = new URLSearchParams();
+  current.forEach((value, key) => {
+    if (!FILTER_PARAMS.has(key)) p.append(key, value);
+  });
   if (f.view === "cal") p.set("tampilan", "kalender");
   if (f.q) p.set("q", f.q);
   if (f.loc) p.set("lokasi", f.loc);
@@ -79,7 +85,7 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
 
   useEffect(() => {
-    const next = `${window.location.pathname}${writeFilters(f)}`;
+    const next = `${window.location.pathname}${writeFilters(f, new URLSearchParams(window.location.search))}`;
     const current = `${window.location.pathname}${window.location.search}`;
     if (next !== current) {
       window.history.replaceState(null, "", next);
