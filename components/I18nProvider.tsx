@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { DEFAULT_LANG, LANG_STORAGE_KEY, isLang, translate, type Lang, type MessageKey, type Vars } from "@/lib/i18n";
 
 type I18n = {
@@ -15,17 +15,35 @@ const I18nContext = createContext<I18n>({
   t: (key, vars) => translate(DEFAULT_LANG, key, vars),
 });
 
-/** Saved choice, or a `?lang=en` link; null when neither is set. */
-function readStoredLang(): Lang | null {
+function readUrlLang(): Lang | null {
   try {
     const fromUrl = new URLSearchParams(window.location.search).get("lang");
-    if (isLang(fromUrl)) return fromUrl;
-    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-    if (isLang(saved)) return saved;
+    return isLang(fromUrl) ? fromUrl : null;
   } catch {
-    // Storage can be blocked; fall back to the default.
+    return null;
   }
-  return null;
+}
+
+function readSavedLang(): Lang | null {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    return isLang(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Drop ?lang= after it has been applied, so a later toggle is not overridden on reload. */
+function stripLangParam() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("lang")) return;
+    url.searchParams.delete("lang");
+    const search = url.searchParams.toString();
+    window.history.replaceState(null, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
+  } catch {
+    // ignore
+  }
 }
 
 /**
@@ -46,12 +64,26 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore blocked storage; the choice still applies to this visit.
     }
+    // A leftover ?lang= must not override this choice on the next reload.
+    stripLangParam();
   }, []);
 
-  useEffect(() => {
-    const stored = readStoredLang();
-    if (stored) setLang(stored);
-  }, [setLang]);
+  // Layout effect so this runs before child useEffects (e.g. TournamentBrowser rewriting the query).
+  useLayoutEffect(() => {
+    const fromUrl = readUrlLang();
+    if (fromUrl) {
+      try {
+        window.localStorage.setItem(LANG_STORAGE_KEY, fromUrl);
+      } catch {
+        // Ignore blocked storage; the choice still applies to this visit.
+      }
+      stripLangParam();
+      setLangState(fromUrl);
+      return;
+    }
+    const saved = readSavedLang();
+    if (saved) setLangState(saved);
+  }, []);
 
   const value = useMemo<I18n>(
     () => ({ lang, setLang, t: (key, vars) => translate(lang, key, vars) }),
