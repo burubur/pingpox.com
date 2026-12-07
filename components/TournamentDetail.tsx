@@ -72,8 +72,8 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
     if (window.location.hash === next || id === active) scrollPanelIntoView(id);
     if (window.location.hash === next) return;
     const url = `${window.location.pathname}${window.location.search}${next}`;
-    if (push) window.history.pushState(null, "", url);
-    else window.history.replaceState(null, "", url);
+    if (push) window.history.pushState(window.history.state, "", url);
+    else window.history.replaceState(window.history.state, "", url);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   };
 

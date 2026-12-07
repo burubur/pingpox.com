@@ -88,7 +88,7 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
     const next = `${window.location.pathname}${writeFilters(f, new URLSearchParams(window.location.search))}`;
     const current = `${window.location.pathname}${window.location.search}`;
     if (next !== current) {
-      window.history.replaceState(null, "", next);
+      window.history.replaceState(window.history.state, "", next);
     }
     sessionStorage.setItem(LIST_URL_KEY, next);
   }, [f]);

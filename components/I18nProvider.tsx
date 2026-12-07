@@ -40,7 +40,7 @@ function stripLangParam() {
     if (!url.searchParams.has("lang")) return;
     url.searchParams.delete("lang");
     const search = url.searchParams.toString();
-    window.history.replaceState(null, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
   } catch {
     // ignore
   }
