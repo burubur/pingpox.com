@@ -33,6 +33,9 @@ app/not-found.tsx              "Turnamen tidak ditemukan"
 app/globals.css                the site stylesheet (Tailwind utilities on, preflight off)
 components/TournamentBrowser.tsx   client: filters, URL params, list cards, calendar
 components/TournamentDetail.tsx    client: detail body and section tabs
+components/YouTubeEmbed.tsx     click-to-load YouTube player (youtube-nocookie)
+components/LiveList.tsx        /live page body
+lib/youtube.ts                 YouTube id parsing and embed URLs
 components/EventParts.tsx      badges, deadline flags, dates, category grid
 lib/data.ts                    reads and validates data/tournaments.json (build time only)
 lib/tournament.ts              types, normalization, date helpers
@@ -74,6 +77,8 @@ tournament = {
   "registration_fee":      string | null      free text, e.g. "Rp150.000 per peserta"
   "registration_deadline": string | null      "YYYY-MM-DD"
   "registration_url":      string | null      optional: the organizer's public registration form or page (http/https). Chat-app links (WhatsApp, Telegram, LINE) are ignored
+  "youtube_live":          string | string[] | null   optional: YouTube live stream(s) for the event, as 11-character video ids or YouTube URLs (watch?v=, youtu.be/, /live/, /embed/, /shorts/). Shown on the detail page ("Live / Video" tab) and on /live
+  "youtube_videos":        string | string[] | null   optional: other YouTube videos (replays, highlights), same formats. Shown on the detail page only
   "organizer":             string | null
   "contact":               string | null      free text: official organizer contact from a public source only
   "source_urls":           string[], required at least one entry. http(s) URLs become links ("Sumber", or "Sumber 1", "Sumber 2", …);
@@ -93,6 +98,7 @@ How the page handles the data:
 - An event is "past" once its `end_date` (or `start_date` if there is no end date) is before today. Past events are hidden unless "Tampilkan yang sudah lewat" is ticked.
 - The registration deadline is flagged as "N hari lagi" when it is 7 days away or less, and as "Pendaftaran ditutup" once it has passed.
 - The Kota / Provinsi and Bulan dropdowns are built from the data (`city` and `province` as two option groups, and the month of `start_date`).
+- YouTube fields (`youtube_live`, `youtube_videos`) are parsed by `lib/youtube.ts`: only a valid 11-character id, or a URL on youtube.com / youtube-nocookie.com / youtu.be that contains one, is kept. Anything else (other hosts, playlists, channels, text) is silently dropped, at most 6 per field. Videos are embedded through `https://www.youtube-nocookie.com/embed/<id>` behind a click-to-load facade: before the visitor presses play, the page only shows a lazy thumbnail from `i.ytimg.com`, and no YouTube player is loaded. The "Live / Video" tab and the `/live` entry appear only for tournaments that have at least one valid id; `/live` lists tournaments with `youtube_live` that are under way or ahead (live first) and shows an empty state otherwise. Do not add ids until a real stream or video exists.
 - Only `http(s)` URLs are rendered as links. Text is HTML-escaped.
 - For backwards compatibility the page also accepts `divisions` in place of `categories` and a single `source_url` in place of `source_urls`.
 
@@ -161,7 +167,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 - [ ] Registration handling
 - [ ] Payment handling
 - [ ] Live scoring per court
-- [ ] Live video per court
+- [ ] Live video per court. **In progress**: optional `youtube_live` / `youtube_videos` per tournament, a "Live / Video" tab on the detail page and a `/live` page, using privacy-friendly click-to-load YouTube embeds (ID/EN); per-court streams and in-site streaming are not done
 - [ ] Automatic multi-table (court) allocation
 - [ ] Draw management
 - And more

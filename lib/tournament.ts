@@ -1,4 +1,5 @@
 // Pure helpers shared by server and client components. No Node or browser APIs here.
+import { parseYouTubeIds } from "./youtube";
 import { DEFAULT_LANG, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS, type Lang } from "./i18n";
 
 /** A calendar day as "YYYY-MM-DD". Compared as strings; never converted through a time zone. */
@@ -22,6 +23,10 @@ export type RawTournament = {
   contact?: unknown;
   /** Optional public registration form or page. Not in the data yet; shown only when present. */
   registration_url?: unknown;
+  /** Optional YouTube live stream(s): video/live ids or YouTube URLs. Invalid entries are dropped. */
+  youtube_live?: unknown;
+  /** Optional YouTube video(s) such as replays or highlights: ids or YouTube URLs. */
+  youtube_videos?: unknown;
   source_urls?: unknown;
   /** Older single-URL form of `source_urls`. */
   source_url?: unknown;
@@ -48,6 +53,10 @@ export type Tournament = {
   /** Public registration URL as written, or null. Use `registrationLink` before rendering it. */
   registrationUrl: string | null;
   notes: string | null;
+  /** Validated YouTube ids of live streams (from `youtube_live`). */
+  liveIds: string[];
+  /** Validated YouTube ids of other videos (from `youtube_videos`), without any already in `liveIds`. */
+  videoIds: string[];
   /** Parsed deadline, or null when it is missing or not a date. */
   deadline: DayKey | null;
   /** Deadline text as written, shown when it is not a parseable date. */
@@ -209,8 +218,10 @@ export function normalize(t: RawTournament, i: number): Tournament {
   };
   const city = text(t.city) ?? "";
   const province = text(t.province) ?? "";
+  const liveIds = parseYouTubeIds(t.youtube_live);
+  const videoIds = parseYouTubeIds(t.youtube_videos).filter((v) => !liveIds.includes(v));
   return {
-    id, name, start, end, last, city, province, ...r,
+    id, name, start, end, last, city, province, ...r, liveIds, videoIds,
     deadline: parseDay(t.registration_deadline),
     deadlineText: text(t.registration_deadline),
     dateFound: parseDay(t.date_found),
