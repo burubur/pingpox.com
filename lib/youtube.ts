@@ -3,6 +3,8 @@
 
 const ID = /^[A-Za-z0-9_-]{11}$/;
 const HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be"]);
+/** 11 URL-safe characters but not a video: the path token of YouTube's channel-live embed (`/embed/live_stream?channel=…`). */
+const NOT_A_VIDEO = "live_stream";
 const PATH_KINDS = new Set(["embed", "live", "shorts", "v"]);
 
 /** At most this many videos are read per field, so a bad data push cannot flood a page. */
@@ -10,12 +12,12 @@ export const MAX_VIDEOS_PER_FIELD = 6;
 
 /**
  * Returns the 11-character video id for a bare id or a YouTube watch/live/embed/shorts/youtu.be URL.
- * Returns null for anything else: other hosts, playlists, channels, malformed ids, non-strings.
+ * Returns null for anything else: other hosts, playlists, channels (including `/embed/live_stream?channel=…`, which has no video id), malformed ids, non-strings.
  */
 export function parseYouTubeId(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const s = value.trim();
-  if (ID.test(s)) return s;
+  if (ID.test(s)) return s === NOT_A_VIDEO ? null : s;
   if (!/^https?:\/\//i.test(s)) return null;
   let url: URL;
   try {
@@ -30,7 +32,7 @@ export function parseYouTubeId(value: unknown): string | null {
   if (url.hostname.toLowerCase() === "youtu.be") candidate = segments[0] ?? null;
   else if (segments[0] === "watch") candidate = url.searchParams.get("v");
   else if (segments.length === 2 && PATH_KINDS.has(segments[0])) candidate = segments[1];
-  return candidate && ID.test(candidate) ? candidate : null;
+  return candidate && ID.test(candidate) && candidate !== NOT_A_VIDEO ? candidate : null;
 }
 
 /** Valid, de-duplicated ids from a string or an array of strings. Invalid entries are dropped. */

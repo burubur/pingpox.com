@@ -67,9 +67,6 @@ button{font:inherit}
   .nav-toggle{display:none}
   .navlinks > a{padding:16px 0}
 }
-@media(min-width:760px) and (max-width:959px){
-  .navlinks{gap:12px}
-}
 @media(max-width:759px){
   .nav.menu-open .navlinks{display:flex;flex-direction:column;align-items:stretch;position:absolute;left:0;right:0;top:60px;z-index:40;background:#15171e;max-height:calc(100dvh - 60px);overflow:auto;border-bottom:1px solid var(--line-d);padding-bottom:12px}
   .nav.menu-open .navlinks > a{padding:14px 16px;border-bottom:1px solid var(--line-d)}
@@ -431,6 +428,10 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 @media(min-width:760px) and (max-width:1099px){
   .navlinks{gap:14px}
   .navlinks > a{letter-spacing:.05em}
+}
+@media(min-width:760px) and (max-width:859px){
+  .navlinks{gap:9px}
+  .navlinks > a{letter-spacing:.03em}
 }
 .kursus-list{list-style:none;margin:0;padding:0 0 8px;display:grid;gap:10px}
 .kursus-card{padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
