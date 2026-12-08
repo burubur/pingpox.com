@@ -20,6 +20,8 @@ export type RawTournament = {
   registration_deadline?: unknown;
   organizer?: unknown;
   contact?: unknown;
+  /** Optional public registration form or page. Not in the data yet; shown only when present. */
+  registration_url?: unknown;
   source_urls?: unknown;
   /** Older single-URL form of `source_urls`. */
   source_url?: unknown;
@@ -43,6 +45,8 @@ export type Tournament = {
   organizer: string | null;
   fee: string | null;
   contact: string | null;
+  /** Public registration URL as written, or null. Use `registrationLink` before rendering it. */
+  registrationUrl: string | null;
   notes: string | null;
   /** Parsed deadline, or null when it is missing or not a date. */
   deadline: DayKey | null;
@@ -201,7 +205,7 @@ export function normalize(t: RawTournament, i: number): Tournament {
   const name = text(t.name) ?? "(Tanpa nama)";
   const r = {
     venue: text(t.venue), organizer: text(t.organizer), fee: text(t.registration_fee),
-    contact: text(t.contact), notes: text(t.notes),
+    contact: text(t.contact), registrationUrl: text(t.registration_url), notes: text(t.notes),
   };
   const city = text(t.city) ?? "";
   const province = text(t.province) ?? "";

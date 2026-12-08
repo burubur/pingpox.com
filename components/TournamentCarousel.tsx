@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { MONTHS_LONG, type Lang } from "@/lib/i18n";
+import { registrationState } from "@/lib/registration";
 import { daysBetween, eventHref, fmtDay, isPast, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
 import { useI18n } from "./I18nProvider";
 
@@ -63,6 +64,7 @@ function Card({ t, clone, today }: { t: Tournament; clone?: boolean; today: DayK
           ) : null}
         </p>
       )}
+      {registrationState(t, today) === "open" ? <p className="tcard-open">{tr("reg.open")}</p> : null}
       {t.unconfirmed ? <p className="tcard-unconf">{tr("common.unconfirmed")}</p> : null}
       {when ? <p className="tcard-date">{when}</p> : null}
     </a>

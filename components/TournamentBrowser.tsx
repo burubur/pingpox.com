@@ -8,6 +8,7 @@ import {
   monthGrid, monthIndex, monthKey, placeLine, shiftMonth,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
+import { registrationState } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
 import { MONTHS_SHORT, WEEKDAYS } from "@/lib/i18n";
 import { useI18n } from "./I18nProvider";
@@ -23,13 +24,15 @@ type Filters = {
   /** "YYYY-MM" or "". */
   month: string;
   onlyConf: boolean;
+  /** Only tournaments whose announced registration deadline has not passed. */
+  onlyOpen: boolean;
   showPast: boolean;
   view: View;
   /** Month shown by the calendar when no month filter is picked ("YYYY-MM"). */
   cal: string;
 };
 
-const EMPTY: Filters = { q: "", loc: "", month: "", onlyConf: false, showPast: false, view: "list", cal: "" };
+const EMPTY: Filters = { q: "", loc: "", month: "", onlyConf: false, onlyOpen: false, showPast: false, view: "list", cal: "" };
 const YM = /^\d{4}-\d{2}$/;
 
 function readFilters(p: URLSearchParams): Filters {
@@ -40,6 +43,7 @@ function readFilters(p: URLSearchParams): Filters {
     loc: p.get("lokasi") ?? "",
     month: YM.test(month) ? month : "",
     onlyConf: p.get("konfirmasi") === "1",
+    onlyOpen: p.get("daftar") === "1",
     showPast: p.get("lewat") === "1",
     view: p.get("tampilan") === "kalender" ? "cal" : "list",
     cal: YM.test(cal) ? cal : "",
@@ -47,7 +51,7 @@ function readFilters(p: URLSearchParams): Filters {
 }
 
 /** Query keys this browser owns. Any other param (e.g. lang) is left in the URL. */
-const FILTER_PARAMS = new Set(["tampilan", "q", "lokasi", "bulan", "konfirmasi", "lewat", "kal"]);
+const FILTER_PARAMS = new Set(["tampilan", "q", "lokasi", "bulan", "konfirmasi", "daftar", "lewat", "kal"]);
 
 function writeFilters(f: Filters, current: URLSearchParams = new URLSearchParams()): string {
   const p = new URLSearchParams();
@@ -59,6 +63,7 @@ function writeFilters(f: Filters, current: URLSearchParams = new URLSearchParams
   if (f.loc) p.set("lokasi", f.loc);
   if (f.month) p.set("bulan", f.month);
   if (f.onlyConf) p.set("konfirmasi", "1");
+  if (f.onlyOpen) p.set("daftar", "1");
   if (f.showPast) p.set("lewat", "1");
   if (f.view === "cal" && f.cal && !f.month) p.set("kal", f.cal);
   const s = p.toString();
@@ -115,6 +120,7 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
         if (month && (!t.start || monthKey(t.start) !== month)) return false;
         if (q && !t.search.includes(q)) return false;
         if (f.onlyConf && t.unconfirmed) return false;
+        if (f.onlyOpen && registrationState(t, today) !== "open") return false;
         if (isPast(t, today) && !f.showPast) {
           pastHidden++;
           return false;
@@ -127,7 +133,7 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
 
   const { rows, pastHidden } = select(false);
   const nConf = rows.filter((t) => !t.unconfirmed).length;
-  const reset = () => set({ q: "", loc: "", month: "", onlyConf: false });
+  const reset = () => set({ q: "", loc: "", month: "", onlyConf: false, onlyOpen: false });
   const noData = tournaments.length === 0;
 
   return (
@@ -193,6 +199,10 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
                 <label className="toggle">
                   <input type="checkbox" checked={f.onlyConf} onChange={(e) => set({ onlyConf: e.target.checked })} />{" "}
                   {tr("browser.onlyConf")}
+                </label>
+                <label className="toggle">
+                  <input type="checkbox" checked={f.onlyOpen} onChange={(e) => set({ onlyOpen: e.target.checked })} />{" "}
+                  {tr("browser.onlyOpen")}
                 </label>
                 <label className="toggle">
                   <input type="checkbox" checked={f.showPast} onChange={(e) => set({ showPast: e.target.checked })} />{" "}
@@ -277,6 +287,7 @@ function FilterChips({ f, set }: { f: Filters; set: (patch: Partial<Filters>) =>
   else if (f.loc.startsWith("p:")) chips.push({ key: "loc", label: tr("browser.chipProvince", { v: f.loc.slice(2) }), clear: { loc: "" } });
   if (f.month) chips.push({ key: "month", label: fmtMonth(f.month, lang), clear: { month: "" } });
   if (f.onlyConf) chips.push({ key: "conf", label: tr("browser.onlyConf"), clear: { onlyConf: false } });
+  if (f.onlyOpen) chips.push({ key: "open", label: tr("browser.onlyOpen"), clear: { onlyOpen: false } });
   if (f.showPast) chips.push({ key: "past", label: tr("browser.chipPast"), clear: { showPast: false } });
   if (!chips.length) return null;
   return (

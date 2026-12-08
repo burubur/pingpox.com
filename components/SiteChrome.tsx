@@ -58,6 +58,12 @@ export function SiteFooter({
                 <a href="/hasil">{t("foot.matchResults")}</a>
               </li>
             </ul>
+            <h2>{t("foot.registration")}</h2>
+            <ul>
+              <li>
+                <a href="/pendaftaran">{t("foot.openRegistration")}</a>
+              </li>
+            </ul>
             <h2>{t("foot.courses")}</h2>
             <ul>
               <li>
