@@ -44,6 +44,7 @@ export function SiteHeader() {
   const onCourses = path === "/kursus";
   const onRankings = path === "/peringkat";
   const onResults = path === "/hasil";
+  const onPoster = path === "/poster";
 
   useEffect(() => {
     setMobile(false);
@@ -121,6 +122,14 @@ export function SiteHeader() {
             onClick={close}
           >
             {t("nav.results")}
+          </a>
+          <a
+            href="/poster"
+            className={onPoster ? "on" : undefined}
+            aria-current={onPoster ? "page" : undefined}
+            onClick={close}
+          >
+            {t("nav.poster")}
           </a>
           <a
             href="/kursus"
