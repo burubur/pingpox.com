@@ -12,9 +12,13 @@ import { daysBetween, isPast, safeUrl, type DayKey, type Tournament } from "./to
 export type RegistrationState = "open" | "closed" | "tba";
 
 export function registrationState(t: Tournament, today: DayKey): RegistrationState {
-  if (t.sample) return "tba";
   if (t.deadline) return t.deadline >= today && !isPast(t, today) ? "open" : "closed";
   return isPast(t, today) ? "closed" : "tba";
+}
+
+/** Open and a real entry. Demo (`sample`) rows keep their own deadline state on their page but are never listed as open. */
+export function isRegistrationOpen(t: Tournament, today: DayKey): boolean {
+  return !t.sample && registrationState(t, today) === "open";
 }
 
 /** Whole days until the deadline (0 = today), or null when there is no parseable deadline. */

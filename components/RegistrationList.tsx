@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { registrationState } from "@/lib/registration";
+import { isRegistrationOpen, registrationState } from "@/lib/registration";
 import { eventHref, fmtRange, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
 import { Deadline, RegistrationAction, Val } from "./EventParts";
@@ -18,7 +18,7 @@ export default function RegistrationList({ tournaments, buildDay }: { tournament
   const open = useMemo(
     () =>
       tournaments
-        .filter((t) => registrationState(t, today) === "open")
+        .filter((t) => isRegistrationOpen(t, today))
         .sort((a, b) => (a.deadline ?? "").localeCompare(b.deadline ?? "") || (a.start ?? "9999").localeCompare(b.start ?? "9999")),
     [tournaments, today],
   );

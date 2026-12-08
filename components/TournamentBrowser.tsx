@@ -8,7 +8,7 @@ import {
   monthGrid, monthIndex, monthKey, placeLine, shiftMonth,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
-import { registrationState } from "@/lib/registration";
+import { isRegistrationOpen } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
 import { MONTHS_SHORT, WEEKDAYS } from "@/lib/i18n";
 import { useI18n } from "./I18nProvider";
@@ -120,7 +120,7 @@ function TournamentBrowser({ tournaments, buildDay, hasSample, initial }: Props 
         if (month && (!t.start || monthKey(t.start) !== month)) return false;
         if (q && !t.search.includes(q)) return false;
         if (f.onlyConf && t.unconfirmed) return false;
-        if (f.onlyOpen && registrationState(t, today) !== "open") return false;
+        if (f.onlyOpen && !isRegistrationOpen(t, today)) return false;
         if (isPast(t, today) && !f.showPast) {
           pastHidden++;
           return false;

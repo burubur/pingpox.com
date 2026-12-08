@@ -4,7 +4,7 @@ import {
   fmtDay, fmtRange, daysBetween, isLive, isPast, placeLine,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
-import { daysToDeadline, registrationContactText, registrationLink, registrationState } from "@/lib/registration";
+import { daysToDeadline, isRegistrationOpen, registrationContactText, registrationLink, registrationState } from "@/lib/registration";
 import Countdown from "./Countdown";
 import { useI18n } from "./I18nProvider";
 
@@ -54,7 +54,7 @@ export function Badges({ t, today }: { t: Tournament; today: DayKey }) {
       ) : (
         <span className="badge b-conf">✓ {tr("common.confirmed")}</span>
       )}
-      {registrationState(t, today) === "open" && <span className="badge b-open">● {tr("reg.open")}</span>}
+      {isRegistrationOpen(t, today) && <span className="badge b-open">● {tr("reg.open")}</span>}
       {isPast(t, today) && <span className="badge b-past">{tr("common.past")}</span>}
     </div>
   );
