@@ -4,6 +4,7 @@ import {
   fmtDay, fmtRange, daysBetween, isLive, isPast, placeLine,
   type DayKey, type Tournament,
 } from "@/lib/tournament";
+import { daysToDeadline, isRegistrationOpen, registrationContactText, registrationLink, registrationState } from "@/lib/registration";
 import Countdown from "./Countdown";
 import { useI18n } from "./I18nProvider";
 
@@ -53,6 +54,7 @@ export function Badges({ t, today }: { t: Tournament; today: DayKey }) {
       ) : (
         <span className="badge b-conf">✓ {tr("common.confirmed")}</span>
       )}
+      {isRegistrationOpen(t, today) && <span className="badge b-open">● {tr("reg.open")}</span>}
       {isPast(t, today) && <span className="badge b-past">{tr("common.past")}</span>}
     </div>
   );
@@ -97,5 +99,42 @@ export function Side({ t, today }: { t: Tournament; today: DayKey }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Where to register: the organizer's public link as a button, a public contact as text, or "not announced". */
+export function RegistrationAction({ t }: { t: Tournament }) {
+  const { t: tr } = useI18n();
+  const href = registrationLink(t);
+  if (href) {
+    return (
+      <a className="btn btn-hot" href={href} target="_blank" rel="noopener noreferrer">
+        {tr("reg.cta")} <span aria-hidden="true">↗</span>
+        <span className="sr">{tr("common.newTab")}</span>
+      </a>
+    );
+  }
+  const contact = registrationContactText(t);
+  return contact ? <p className="reg-channel">{tr("reg.contactVia", { v: contact })}</p> : <p className="na">{tr("reg.channelNa")}</p>;
+}
+
+/** One-line registration status for the detail page: open / closed / not announced. */
+export function RegistrationStatus({ t, today }: { t: Tournament; today: DayKey }) {
+  const { t: tr } = useI18n();
+  const state = registrationState(t, today);
+  const left = daysToDeadline(t, today);
+  return (
+    <p className={`reg-status is-${state}`}>
+      {state === "open" ? (
+        <>
+          <b>{tr("reg.open")}</b>
+          {left !== null && left <= 7 ? <> · {left === 0 ? tr("event.deadlineToday") : tr("event.deadlineDays", { n: left })}</> : null}
+        </>
+      ) : state === "closed" ? (
+        <b>{tr("event.deadlineClosed")}</b>
+      ) : (
+        <span className="na">{tr("reg.tba")}</span>
+      )}
+    </p>
   );
 }

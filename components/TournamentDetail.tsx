@@ -3,8 +3,9 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { fmtDay, fmtRange, safeUrl, type DayKey, type Tournament } from "@/lib/tournament";
 import type { MessageKey } from "@/lib/i18n";
+import { registrationState } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
-import { Badges, Deadline, EventDate, Place, Side, Val } from "./EventParts";
+import { Badges, Deadline, EventDate, Place, RegistrationAction, RegistrationStatus, Side, Val } from "./EventParts";
 import { useI18n } from "./I18nProvider";
 
 // Tab ids double as URL hashes (#ikhtisar, #bagan, ...), so they stay Indonesian in both languages.
@@ -186,6 +187,7 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
 
           <section className={`event-panel sec${ready && active === "info" ? " is-on" : ""}`} id="info" role="tabpanel" aria-labelledby="tab-info">
             <h2>{tr("detail.registration")}</h2>
+            <RegistrationStatus t={t} today={today} />
             <dl className="kv">
               <div>
                 <dt>{tr("detail.fee")}</dt>
@@ -200,6 +202,11 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
                 <dd><Val v={t.contact} /></dd>
               </div>
             </dl>
+            {registrationState(t, today) !== "closed" && (
+              <div className="actions">
+                <RegistrationAction t={t} />
+              </div>
+            )}
             <h2 className="sec-sub">{tr("detail.sources")}</h2>
             {t.sources.length ? (
               <div className="sources">

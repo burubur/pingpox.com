@@ -10,6 +10,7 @@ Tournament pages are generated at build time from **`data/tournaments.json`**. T
   (`?tampilan=kalender&q=…&lokasi=c:Bandung&bulan=2026-12&konfirmasi=1&lewat=1&kal=2026-12`), so a filtered view can be shared.
 - **`/turnamen/<id>`**: one page per tournament (Ikhtisar, Divisi, Pendaftaran, Sumber), statically generated with its own
   title and Open Graph tags. Unknown ids return the "Turnamen tidak ditemukan" 404 page.
+- **`/pendaftaran`**: tournaments with registration open, soonest deadline first, with a province filter and "Hanya yang terkonfirmasi". "Open" means a `registration_deadline` date is set and has not passed and the event is not over (the data has no "opens on" date). Each card shows deadline, fee, categories and a button to the organizer's public registration page (`registration_url`, else a web-URL `contact`); a non-URL contact is shown as text unless it looks like a phone number. Tournaments without a deadline are only counted ("belum mengumumkan"), never listed. The home list also has a "Pendaftaran dibuka" toggle (`?daftar=1`).
 - **`/pemain`**: player directory with search and gender, province, and category filters. With an empty `players.json` it shows "Data pemain segera hadir".
 - **`/kursus`**: course packages and player evaluation from `data/courses.json` (empty packages and "segera hadir" until details are supplied; booking by contact only, no online payment).
 - **`/hasil`**: tournament match results from `data/results.json` (empty matches and "segera hadir" until official results are supplied).
@@ -72,6 +73,7 @@ tournament = {
   "categories":            string[] | null    e.g. ["Tunggal Putra Umum", "Ganda Veteran 40+"]
   "registration_fee":      string | null      free text, e.g. "Rp150.000 per peserta"
   "registration_deadline": string | null      "YYYY-MM-DD"
+  "registration_url":      string | null      optional: the organizer's public registration form or page (http/https). Chat-app links (WhatsApp, Telegram, LINE) are ignored
   "organizer":             string | null
   "contact":               string | null      free text: official organizer contact from a public source only
   "source_urls":           string[], required at least one entry. http(s) URLs become links ("Sumber", or "Sumber 1", "Sumber 2", …);
@@ -155,7 +157,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 ### Event/tournament management
 
 - [ ] Poster creation for social media ads and publication. **In progress**: `/poster` MVP generates a downloadable PNG poster plus caption from `data/tournaments.json` (ID/EN); templates, aspect ratios and direct publishing not done yet
-- [ ] Opening event registration
+- [ ] Opening event registration. **In progress**: `/pendaftaran` MVP lists tournaments whose announced registration deadline has not passed, with fee, categories and a link to the organizer's public registration channel (ID/EN); no in-site sign-up, payment or "registration opens on" date yet
 - [ ] Registration handling
 - [ ] Payment handling
 - [ ] Live scoring per court

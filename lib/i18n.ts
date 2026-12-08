@@ -42,6 +42,7 @@ const id = {
   "nav.poster": "Poster",
   "nav.results": "Hasil",
   "nav.courses": "Kursus",
+  "nav.registration": "Pendaftaran",
   "nav.main": "Utama",
   "nav.homeAria": "Beranda PingpoX",
   "nav.searchEvents": "Cari turnamen",
@@ -87,6 +88,8 @@ const id = {
   "foot.matchResults": "Hasil pertandingan",
   "foot.courses": "Kursus",
   "foot.packagesEval": "Paket & evaluasi",
+  "foot.registration": "Pendaftaran",
+  "foot.openRegistration": "Pendaftaran dibuka",
   "foot.news": "Berita",
   "foot.upcoming": "Mendatang",
   "foot.noUpcoming": "Belum ada turnamen mendatang di jadwal ini.",
@@ -123,6 +126,7 @@ const id = {
   "browser.month": "Bulan",
   "browser.monthAll": "Semua bulan",
   "browser.onlyConf": "Hanya yang terkonfirmasi",
+  "browser.onlyOpen": "Pendaftaran dibuka",
   "browser.showPast": "Tampilkan yang sudah lewat",
   "browser.intro":
     "Jadwal turnamen tenis meja (ping pong) di seluruh Indonesia. Selalu cek ulang detail ke panitia lewat tautan sumber.",
@@ -317,6 +321,22 @@ const id = {
   "courses.bookingCta": "Hubungi untuk pesan",
   "courses.bookingSoon": "Kontak pemesanan segera hadir.",
   "courses.evalName": "Evaluasi Pemain",
+
+  // Registration
+  "reg.kicker": "Daftar",
+  "reg.title": "Pendaftaran dibuka",
+  "reg.count": "{n} turnamen",
+  "reg.note": "Daftar ini hanya berisi turnamen yang batas pendaftarannya sudah diumumkan dan belum lewat. Pendaftaran dan pembayaran dilakukan langsung lewat organizer, bukan di situs ini.",
+  "reg.open": "Pendaftaran dibuka",
+  "reg.tba": "Batas pendaftaran belum diumumkan",
+  "reg.cta": "Daftar lewat organizer",
+  "reg.details": "Lihat detail",
+  "reg.channelNa": "Saluran pendaftaran belum diumumkan",
+  "reg.contactVia": "Kontak organizer: {v}",
+  "reg.emptyTitle": "Belum ada pendaftaran yang dibuka",
+  "reg.emptyText": "Belum ada turnamen dengan batas pendaftaran yang diumumkan. Daftar ini terisi begitu organizer mengumumkannya.",
+  "reg.allEvents": "Lihat semua turnamen",
+  "reg.tbaNote": "{n} turnamen lain belum mengumumkan batas pendaftaran.",
 } as const;
 
 export type MessageKey = keyof typeof id;
@@ -329,6 +349,7 @@ const en: Record<MessageKey, string> = {
   "nav.poster": "Poster",
   "nav.results": "Results",
   "nav.courses": "Courses",
+  "nav.registration": "Registration",
   "nav.main": "Main",
   "nav.homeAria": "PingpoX home",
   "nav.searchEvents": "Search tournaments",
@@ -372,6 +393,8 @@ const en: Record<MessageKey, string> = {
   "foot.matchResults": "Match results",
   "foot.courses": "Courses",
   "foot.packagesEval": "Packages & evaluation",
+  "foot.registration": "Registration",
+  "foot.openRegistration": "Open registration",
   "foot.news": "News",
   "foot.upcoming": "Upcoming",
   "foot.noUpcoming": "No upcoming tournaments in this schedule yet.",
@@ -406,6 +429,7 @@ const en: Record<MessageKey, string> = {
   "browser.month": "Month",
   "browser.monthAll": "All months",
   "browser.onlyConf": "Confirmed only",
+  "browser.onlyOpen": "Registration open",
   "browser.showPast": "Show ended tournaments",
   "browser.intro":
     "Table tennis (ping pong) tournament schedule across Indonesia. Always double-check the details with the organizer via the source link.",
@@ -592,6 +616,22 @@ const en: Record<MessageKey, string> = {
   "courses.bookingCta": "Contact to book",
   "courses.bookingSoon": "Booking contact coming soon.",
   "courses.evalName": "Player Evaluation",
+
+  // Registration
+  "reg.kicker": "Register",
+  "reg.title": "Open registration",
+  "reg.count": "{n} tournaments",
+  "reg.note": "Only tournaments with an announced registration deadline that has not passed are listed. Registration and payment go through the organizer, not this site.",
+  "reg.open": "Registration open",
+  "reg.tba": "Registration deadline not announced",
+  "reg.cta": "Register with the organizer",
+  "reg.details": "View details",
+  "reg.channelNa": "Registration channel not announced",
+  "reg.contactVia": "Organizer contact: {v}",
+  "reg.emptyTitle": "No registration is open yet",
+  "reg.emptyText": "No tournament has an announced registration deadline yet. This list fills in once organizers announce one.",
+  "reg.allEvents": "See all tournaments",
+  "reg.tbaNote": "{n} other tournaments have not announced a registration deadline.",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { id, en };
