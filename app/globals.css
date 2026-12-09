@@ -342,6 +342,7 @@ button{font:inherit}
 .event-shell.tabs-ready .event-panel.is-on{display:block}
 .event-shell:not(.tabs-ready):not(:has(.event-panel:target)) .tabs a[href="#ikhtisar"],
 .event-shell:not(.tabs-ready):has(#ikhtisar:target) .tabs a[href="#ikhtisar"],
+.event-shell:not(.tabs-ready):has(#live:target) .tabs a[href="#live"],
 .event-shell:not(.tabs-ready):has(#bagan:target) .tabs a[href="#bagan"],
 .event-shell:not(.tabs-ready):has(#hasil:target) .tabs a[href="#hasil"],
 .event-shell:not(.tabs-ready):has(#info:target) .tabs a[href="#info"]{color:var(--ink);border-image:var(--grad) 1}
@@ -428,6 +429,10 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
   .navlinks{gap:14px}
   .navlinks > a{letter-spacing:.05em}
 }
+@media(min-width:760px) and (max-width:859px){
+  .navlinks{gap:9px}
+  .navlinks > a{letter-spacing:.03em}
+}
 .kursus-list{list-style:none;margin:0;padding:0 0 8px;display:grid;gap:10px}
 .kursus-card{padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .kursus-body h3{margin:0;font-family:var(--cond);font-weight:800;font-size:clamp(22px,2.5vw,30px);line-height:1.05;letter-spacing:.01em}
@@ -464,3 +469,22 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .reg-divs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .reg-divs li{padding:3px 10px;border-radius:999px;background:var(--soft);font-size:13.5px;font-weight:600}
 .reg-more{font-weight:600}
+
+/* YouTube click-to-load embeds (detail "Live / Video" tab and /live) */
+.sec h3.sec-sub{margin:28px 0 12px;font-family:var(--cond);font-weight:700;font-size:18px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.yt-grid{display:grid;gap:16px}
+@media(min-width:900px){.yt-grid{grid-template-columns:1fr 1fr}}
+.yt{margin:0;display:grid;gap:8px}
+.yt-frame{position:relative;width:100%;aspect-ratio:16/9;background:var(--night);border-radius:14px;overflow:hidden}
+.yt-frame iframe,.yt-play{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-play{display:block;padding:0;background:var(--night);cursor:pointer;color:#fff}
+.yt-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.yt-icon{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(180,20,31,.92);font-size:22px;line-height:1;padding-left:3px}
+.yt-play:hover .yt-icon{background:var(--bad)}
+.yt-play:focus-visible{outline:3px solid var(--hot2);outline-offset:-3px}
+.yt-cap{font-size:13px;color:var(--muted)}
+.live-list{list-style:none;margin:0;padding:0 0 8px;display:grid;gap:16px}
+@media(min-width:900px){.live-list{grid-template-columns:1fr 1fr}}
+.live-card{display:grid;gap:10px;align-content:start;height:100%;padding:14px 16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.live-card p{margin:0}
+.live-now{color:var(--bad);font-weight:700}

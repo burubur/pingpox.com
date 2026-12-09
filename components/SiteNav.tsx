@@ -44,6 +44,7 @@ export function SiteHeader() {
   const onCourses = path === "/kursus";
   const onRankings = path === "/peringkat";
   const onResults = path === "/hasil";
+  const onLive = path === "/live";
   const onPoster = path === "/poster";
   const onRegistration = path === "/pendaftaran";
 
@@ -131,6 +132,14 @@ export function SiteHeader() {
             onClick={close}
           >
             {t("nav.registration")}
+          </a>
+          <a
+            href="/live"
+            className={onLive ? "on" : undefined}
+            aria-current={onLive ? "page" : undefined}
+            onClick={close}
+          >
+            {t("nav.live")}
           </a>
           <a
             href="/poster"

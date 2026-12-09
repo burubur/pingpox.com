@@ -7,10 +7,12 @@ import { registrationState } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
 import { Badges, Deadline, EventDate, Place, RegistrationAction, RegistrationStatus, Side, Val } from "./EventParts";
 import { useI18n } from "./I18nProvider";
+import YouTubeEmbed from "./YouTubeEmbed";
 
 // Tab ids double as URL hashes (#ikhtisar, #bagan, ...), so they stay Indonesian in both languages.
 const TABS = [
   { id: "ikhtisar", label: "detail.overview" },
+  { id: "live", label: "detail.live" },
   { id: "bagan", label: "detail.bracket" },
   { id: "hasil", label: "detail.results" },
   { id: "info", label: "detail.info" },
@@ -29,10 +31,10 @@ function scrollPanelIntoView(id: string) {
 }
 
 /** Known tab hash, the default for an empty hash, or null when the hash is something else. */
-function tabFromHash(): TabId | null {
+function tabFromHash(tabs: readonly { id: TabId }[]): TabId | null {
   const id = window.location.hash.slice(1);
   if (!id) return "ikhtisar";
-  return TABS.some((tab) => tab.id === id) ? (id as TabId) : null;
+  return tabs.some((tab) => tab.id === id) ? (id as TabId) : null;
 }
 
 export default function TournamentDetail({ t, buildDay }: { t: Tournament; buildDay: DayKey }) {
@@ -41,10 +43,15 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
   const [active, setActive] = useState<TabId>("ikhtisar");
   const [ready, setReady] = useState(false);
   const skipPanelScroll = useRef(true);
+  const hasVideo = t.liveIds.length + t.videoIds.length > 0;
+  // The Live / Video tab exists only when the tournament has at least one valid YouTube id.
+  const tabs = hasVideo ? TABS : TABS.filter((tab) => tab.id !== "live");
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
 
   useLayoutEffect(() => {
     const sync = () => {
-      const tab = tabFromHash();
+      const tab = tabFromHash(tabsRef.current);
       if (tab) setActive(tab);
     };
     sync();
@@ -80,13 +87,13 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
 
   const onTabKey = (e: ReactKeyboardEvent<HTMLAnchorElement>, index: number) => {
     let next = index;
-    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
     else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = TABS.length - 1;
+    else if (e.key === "End") next = tabs.length - 1;
     else return;
     e.preventDefault();
-    const id = TABS[next].id;
+    const id = tabs[next].id;
     const el = document.getElementById(`tab-${id}`);
     if (el instanceof HTMLAnchorElement) el.focus();
     selectTab(id, false);
@@ -108,7 +115,7 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
       <div className={`event-shell${ready ? " tabs-ready" : ""}`}>
         <nav className="tabs" role="tablist" aria-label={tr("detail.sections")}>
           <div className="wrap">
-            {TABS.map((tab, index) => (
+            {tabs.map((tab, index) => (
               <a
                 key={tab.id}
                 id={`tab-${tab.id}`}
@@ -174,6 +181,28 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
               <p className="na">{tr("na.category")}</p>
             )}
           </section>
+
+          {hasVideo && (
+            <section className={`event-panel sec${ready && active === "live" ? " is-on" : ""}`} id="live" role="tabpanel" aria-labelledby="tab-live">
+              <h2>{tr("detail.live")}</h2>
+              {t.liveIds.length > 0 && (
+                <>
+                  <h3 className="sec-sub">{tr("video.live")}</h3>
+                  <div className="yt-grid">
+                    {t.liveIds.map((id) => <YouTubeEmbed key={id} id={id} name={t.name} />)}
+                  </div>
+                </>
+              )}
+              {t.videoIds.length > 0 && (
+                <>
+                  <h3 className="sec-sub">{tr("video.videos")}</h3>
+                  <div className="yt-grid">
+                    {t.videoIds.map((id) => <YouTubeEmbed key={id} id={id} name={t.name} />)}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
           <section className={`event-panel sec${ready && active === "bagan" ? " is-on" : ""}`} id="bagan" role="tabpanel" aria-labelledby="tab-bagan">
             <h2>{tr("detail.bracket")}</h2>

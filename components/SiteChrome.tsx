@@ -64,6 +64,12 @@ export function SiteFooter({
                 <a href="/pendaftaran">{t("foot.openRegistration")}</a>
               </li>
             </ul>
+            <h2>{t("foot.live")}</h2>
+            <ul>
+              <li>
+                <a href="/live">{t("foot.liveVideo")}</a>
+              </li>
+            </ul>
             <h2>{t("foot.courses")}</h2>
             <ul>
               <li>
