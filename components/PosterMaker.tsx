@@ -176,9 +176,15 @@ function draw(canvas: HTMLCanvasElement, t: Tournament, labels: Labels, lang: "i
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const H = POSTER_FORMATS[format].h;
-  const SITE_Y = H - 130;
-  const FOOTER_Y = H - 70;
-  const FACTS_END_Y = H - 170;
+  // Stories: keep text out of the top/bottom bands the Instagram, Facebook and TikTok UI covers
+  // (about 250px of 1920). Feed and square posts have no such overlay.
+  const safeTop = format === "story" ? 160 : 0;
+  const safeBottom = format === "story" ? 200 : 0;
+  const kickerY = 90 + safeTop;
+  const titleStartY = TITLE_START_Y + safeTop;
+  const SITE_Y = H - 130 - safeBottom;
+  const FOOTER_Y = H - 70 - safeBottom;
+  const FACTS_END_Y = H - 170 - safeBottom;
 
   ctx.fillStyle = "#0b0c10";
   ctx.fillRect(0, 0, W, H);
@@ -197,7 +203,7 @@ function draw(canvas: HTMLCanvasElement, t: Tournament, labels: Labels, lang: "i
 
   const footerTop = facts.length ? FACTS_END_Y - facts.length * FACT_LH : SITE_Y;
   const contentMaxY = footerTop - GAP_ABOVE_FOOTER;
-  const available = contentMaxY - TITLE_START_Y;
+  const available = contentMaxY - titleStartY;
 
   const schedule: string[] = [];
   if (t.start) schedule.push(fmtRange(t.start, t.end, lang));
@@ -282,9 +288,9 @@ function draw(canvas: HTMLCanvasElement, t: Tournament, labels: Labels, lang: "i
   ctx.textBaseline = "top";
   ctx.fillStyle = "#ff8a00";
   ctx.font = font(44);
-  ctx.fillText(ellipsize(ctx, labels.kicker.toUpperCase(), CONTENT_W), PAD_X, 90);
+  ctx.fillText(ellipsize(ctx, labels.kicker.toUpperCase(), CONTENT_W), PAD_X, kickerY);
 
-  let y = TITLE_START_Y;
+  let y = titleStartY;
   ctx.fillStyle = "#ffffff";
   ctx.font = font(title.px);
   for (const l of title.lines) {
