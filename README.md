@@ -162,7 +162,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 
 ### Event/tournament management
 
-- [ ] Poster creation for social media ads and publication. **In progress**: `/poster` MVP generates a downloadable PNG poster plus caption from `data/tournaments.json` (ID/EN); templates, aspect ratios and direct publishing not done yet
+- [ ] Poster creation for social media ads and publication. **In progress**: `/poster` MVP generates a downloadable PNG poster plus caption from `data/tournaments.json` (ID/EN); size picker added for 4:5 feed, 1:1 square and 9:16 story; templates and direct publishing not done yet
 - [ ] Opening event registration. **In progress**: `/pendaftaran` MVP lists tournaments whose announced registration deadline has not passed, with fee, categories and a link to the organizer's public registration channel (ID/EN); no in-site sign-up, payment or "registration opens on" date yet
 - [ ] Registration handling
 - [ ] Payment handling

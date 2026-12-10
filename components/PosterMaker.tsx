@@ -5,13 +5,9 @@ import { fmtRange, placeLine, SITE_NAME, type Tournament } from "@/lib/tournamen
 import { useI18n, T } from "./I18nProvider";
 
 const W = 1080;
-const H = 1350;
 const PAD_X = 80;
 const CONTENT_W = W - PAD_X * 2;
 const TITLE_START_Y = 170;
-const SITE_Y = H - 130;
-const FOOTER_Y = H - 70;
-const FACTS_END_Y = H - 170;
 const FACT_LH = 52;
 const TITLE_MAX_PX = 96;
 const TITLE_MIN_PX = 56;
@@ -22,6 +18,21 @@ const ACCENT_H = 90;
 const CAT_HEAD_H = 76;
 const MAX_CATEGORIES = 6;
 const GAP_ABOVE_FOOTER = 40;
+
+/**
+ * Social-media sizes, all 1080px wide. The layout is anchored to the top (title) and to the
+ * bottom (fee/deadline facts, site name, footer), so only the free space in the middle changes.
+ * - portrait 4:5: Instagram / Facebook feed (the original poster)
+ * - square 1:1: feed post
+ * - story 9:16: Instagram / Facebook / TikTok story
+ */
+export type PosterFormat = "portrait" | "square" | "story";
+export const POSTER_FORMATS: Record<PosterFormat, { w: number; h: number; slug: string }> = {
+  portrait: { w: W, h: 1350, slug: "4x5" },
+  square: { w: W, h: 1080, slug: "1x1" },
+  story: { w: W, h: 1920, slug: "9x16" },
+};
+const FORMAT_ORDER: PosterFormat[] = ["portrait", "square", "story"];
 
 function font(px: number, weight = 800) {
   return `${weight} ${px}px "Arial Narrow", Arial, sans-serif`;
@@ -161,9 +172,13 @@ type Labels = {
   footer: string;
 };
 
-function draw(canvas: HTMLCanvasElement, t: Tournament, labels: Labels, lang: "id" | "en") {
+function draw(canvas: HTMLCanvasElement, t: Tournament, labels: Labels, lang: "id" | "en", format: PosterFormat) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  const H = POSTER_FORMATS[format].h;
+  const SITE_Y = H - 130;
+  const FOOTER_Y = H - 70;
+  const FACTS_END_Y = H - 170;
 
   ctx.fillStyle = "#0b0c10";
   ctx.fillRect(0, 0, W, H);
@@ -329,6 +344,7 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
   const { t: tr, lang } = useI18n();
   const [id, setId] = useState(tournaments[0]?.id ?? "");
   const [copied, setCopied] = useState(false);
+  const [format, setFormat] = useState<PosterFormat>("portrait");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const current = tournaments.find((x) => x.id === id) ?? null;
 
@@ -345,7 +361,7 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
   useEffect(() => {
     let cancelled = false;
     const paint = () => {
-      if (!cancelled && canvasRef.current && current) draw(canvasRef.current, current, labels, lang);
+      if (!cancelled && canvasRef.current && current) draw(canvasRef.current, current, labels, lang, format);
     };
     const fonts = document.fonts?.ready;
     if (fonts) fonts.then(paint, paint);
@@ -355,7 +371,7 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
     };
     // labels is derived from lang, so lang and current cover every input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, lang]);
+  }, [current, lang, format]);
 
   if (!current) {
     return (
@@ -396,7 +412,7 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
     if (!c) return;
     const a = document.createElement("a");
     a.href = c.toDataURL("image/png");
-    a.download = `poster-${current.id}.png`;
+    a.download = `poster-${current.id}-${POSTER_FORMATS[format].slug}.png`;
     a.click();
   };
 
@@ -430,6 +446,14 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
               ))}
             </select>
           </label>
+          <label>
+            <span className="lbl"><T k="poster.format" /></span>
+            <select value={format} onChange={(e) => setFormat(e.target.value as PosterFormat)}>
+              {FORMAT_ORDER.map((f) => (
+                <option key={f} value={f}>{tr(`poster.format.${f}`)}</option>
+              ))}
+            </select>
+          </label>
           <div className="poster-actions">
             <button type="button" className="btn btn-hot" onClick={download}><T k="poster.download" /></button>
             <button type="button" className="btn poster-copy" onClick={copy}>
@@ -439,9 +463,10 @@ export default function PosterMaker({ tournaments }: { tournaments: Tournament[]
         </div>
         <canvas
           ref={canvasRef}
-          width={W}
-          height={H}
+          width={POSTER_FORMATS[format].w}
+          height={POSTER_FORMATS[format].h}
           className="poster-canvas"
+          style={{ aspectRatio: `${POSTER_FORMATS[format].w} / ${POSTER_FORMATS[format].h}` }}
           role="img"
           aria-label={tr("poster.alt", { name: current.name })}
         />
