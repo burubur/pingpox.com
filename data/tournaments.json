@@ -306,6 +306,30 @@
       "date_found": "2026-11-23",
       "status": "unconfirmed",
       "notes": "Masih rencana: disampaikan Pengprov PTMSI Jateng saat audiensi dengan Kapolda Jateng (16 November 2026). Direncanakan awal 2027 di Kota Semarang, skala nasional terbuka. Tanggal, venue, kategori, biaya, dan batas pendaftaran belum diumumkan."
+    },
+    {
+      "id": "ptmsi-malinau-christmas-cup-2026",
+      "name": "Turnamen Tenis Meja Christmas Cup 2026 PTMSI Kabupaten Malinau",
+      "start_date": "2026-12-17",
+      "end_date": "2026-12-20",
+      "city": "Malinau",
+      "province": "Kalimantan Utara",
+      "venue": "GOR Tenis Meja Malinau",
+      "categories": [
+        "Tunggal Putra Lokal",
+        "Tunggal Putri Lokal",
+        "Ganda Putra Lokal"
+      ],
+      "registration_fee": "Rp20.000 per kategori",
+      "registration_deadline": "2026-12-15",
+      "organizer": "PTMSI Kabupaten Malinau",
+      "contact": null,
+      "source_urls": [
+        "https://pijarmalinau.com/rajut-persaudaraan-dalam-damai-natal-ptmsi-malinau-gelar-christmas-cup-2026/"
+      ],
+      "date_found": "2026-12-08",
+      "status": "unconfirmed",
+      "notes": "Menurut berita Pijar Malinau (30 November 2026), turnamen berskala lokal Kabupaten Malinau. Pendaftaran dibuka 1–15 Desember 2026; technical meeting 16 Desember 2026. Biaya pendaftaran Rp20.000 setiap kategori. Kontak pendaftaran tidak disebutkan."
     }
   ]
 }
