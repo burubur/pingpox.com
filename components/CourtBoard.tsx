@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import {
   STATUSES,
@@ -14,8 +14,10 @@ import {
 } from "@/lib/courts";
 import { useI18n } from "./I18nProvider";
 
-/** A table as the board shows it: the example snapshot plus the second its clock started counting. */
-type Table = Court & { sinceTick: number };
+/** A table as the board shows it: the example snapshot plus the wall-clock ms its clock started (null: when the page opened). */
+type Table = Court & { sinceMs: number | null };
+
+type Notice = { kind: "assigned"; match: string; n: number } | { kind: "reset" };
 
 const STATUS_KEY: Record<CourtStatus, MessageKey> = {
   live: "ct.status.live",
@@ -25,7 +27,7 @@ const STATUS_KEY: Record<CourtStatus, MessageKey> = {
 };
 
 function initialTables(data: CourtBoardData): Table[] {
-  return data.tables.map((t) => ({ ...t, sinceTick: 0 }));
+  return data.tables.map((t) => ({ ...t, sinceMs: null }));
 }
 
 /** Event-ops board: every table of the venue, a summary bar, filters and the next-match queue. */
@@ -36,13 +38,26 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
   const [done] = useState(data.matchesDone);
   const [status, setStatus] = useState<CourtStatus | "all">("all");
   const [category, setCategory] = useState("all");
-  const [tick, setTick] = useState(0);
-  const [notice, setNotice] = useState("");
+  // Real timestamps, so a throttled timer or a background tab never makes the clocks fall behind.
+  const [clock, setClock] = useState({ origin: 0, now: 0 });
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const queueRef = useRef<HTMLElement>(null);
+  const refocus = useRef(false);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    const start = Date.now();
+    setClock({ origin: start, now: start });
+    const timer = window.setInterval(() => setClock((c) => ({ ...c, now: Date.now() })), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // After an assignment the focused button is gone: move focus to the next one, or to the panel title.
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const next = queueRef.current?.querySelector<HTMLElement>(".ct-assign:not(:disabled)");
+    (next ?? queueRef.current?.querySelector<HTMLElement>("#ct-queue-title"))?.focus();
+  }, [queue, tables]);
 
   const categories = useMemo(() => categoriesOf(data), [data]);
   const firstFree = tables.find((x) => x.status === "free") ?? null;
@@ -64,20 +79,28 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
     setTables((prev) =>
       prev.map((x) =>
         x.id === target
-          ? { ...x, status: "warmup", match, history: [], points: null, umpire: null, elapsedSec: 0, reason: null, sinceTick: tick }
+          ? { ...x, status: "warmup", match, history: [], points: null, umpire: null, elapsedSec: 0, reason: null, sinceMs: clock.now }
           : x,
       ),
     );
     setQueue((prev) => prev.filter((q) => q.id !== match.id));
-    setNotice(t("ct.assigned", { match: `${match.a} vs ${match.b}`, n: target }));
+    refocus.current = true;
+    setNotice({ kind: "assigned", match: `${match.a} vs ${match.b}`, n: target });
   };
+
+  const noticeText = notice
+    ? notice.kind === "assigned"
+      ? t("ct.assigned", { match: notice.match, n: notice.n })
+      : t("ct.resetDone")
+    : "";
 
   const reset = () => {
     setTables(initialTables(data));
     setQueue(data.queue);
     setStatus("all");
     setCategory("all");
-    setNotice(t("ct.resetDone"));
+    setClock((c) => ({ origin: c.now, now: c.now }));
+    setNotice({ kind: "reset" });
   };
 
   return (
@@ -151,8 +174,8 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
           </div>
         </div>
 
-        <p className="sr" role="status" aria-live="polite">{notice}</p>
-        {notice ? <p className="ct-notice" aria-hidden="true">{notice}</p> : null}
+        <p className="sr" role="status" aria-live="polite">{noticeText}</p>
+        {noticeText ? <p className="ct-notice" aria-hidden="true">{noticeText}</p> : null}
 
         <div className="ct-layout">
           <section aria-label={t("ct.tables")}>
@@ -169,15 +192,15 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
               <ul className="ct-grid">
                 {shown.map((x) => (
                   <li key={x.id}>
-                    <TableCard table={x} tick={tick} bestOf={data.bestOf} />
+                    <TableCard table={x} clock={clock} bestOf={data.bestOf} />
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <aside className="ct-queue" aria-labelledby="ct-queue-title">
-            <h2 id="ct-queue-title" className="ct-queue-title">{t("ct.queueTitle")}</h2>
+          <aside className="ct-queue" aria-labelledby="ct-queue-title" ref={queueRef}>
+            <h2 id="ct-queue-title" className="ct-queue-title" tabIndex={-1}>{t("ct.queueTitle")}</h2>
             <p className="ct-queue-note">
               {firstFree ? t("ct.queueNextFree", { n: firstFree.id }) : t("ct.queueNoFree")}
             </p>
@@ -215,11 +238,11 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
   );
 }
 
-function TableCard({ table, tick, bestOf }: { table: Table; tick: number; bestOf: number }) {
+function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: number; now: number }; bestOf: number }) {
   const { t } = useI18n();
   const { status, match } = table;
   const label = t(STATUS_KEY[status]);
-  const elapsed = (table.elapsedSec ?? 0) + (tick - table.sinceTick);
+  const elapsed = (table.elapsedSec ?? 0) + (clock.now - (table.sinceMs ?? clock.origin)) / 1000;
   const [setA, setB] = setsWon(table.history);
 
   return (
@@ -248,8 +271,14 @@ function TableCard({ table, tick, bestOf }: { table: Table; tick: number; bestOf
               return (
                 <div className="ct-row" key={i}>
                   <span className="ct-player">{name}</span>
-                  <span className="ct-sets">{status === "live" ? (i === 0 ? setA : setB) : "–"}</span>
-                  <span className={`ct-pts${lead ? " is-lead" : ""}`}>{pts === null ? "–" : pts}</span>
+                  <span className="ct-sets">
+                    <span className="sr">{t("ct.sets")}: </span>
+                    {status === "live" ? (i === 0 ? setA : setB) : "–"}
+                  </span>
+                  <span className={`ct-pts${lead ? " is-lead" : ""}`}>
+                    <span className="sr">{t("ct.game")}: </span>
+                    {pts === null ? "–" : pts}
+                  </span>
                 </div>
               );
             })}
