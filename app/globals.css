@@ -440,7 +440,9 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .kursus-where{color:var(--ink);font-weight:600}
 .kursus-meta{color:var(--muted)}
 .poster-main{display:grid;gap:16px;justify-items:start}
-.poster-controls{display:grid;gap:12px;width:100%;max-width:560px}
+.poster-controls{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;width:100%;max-width:640px}
+.poster-controls .poster-actions{grid-column:1/-1}
+@media(max-width:560px){.poster-controls{grid-template-columns:1fr}}
 .poster-actions{display:flex;flex-wrap:wrap;gap:10px}
 .poster-copy{background:var(--soft);color:var(--ink);border:1px solid #cfd3dc}
 .poster-canvas{width:100%;max-width:420px;height:auto;aspect-ratio:1080/1350;border-radius:var(--r);border:1px solid var(--line)}
