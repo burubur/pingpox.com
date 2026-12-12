@@ -227,8 +227,8 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
                       className="btn btn-hot ct-assign"
                       disabled={!firstFree}
                       onKeyDown={(e) => {
-                        // A held Enter must not keep assigning as focus moves to the next button.
-                        if (e.repeat) e.preventDefault();
+                        // A held Enter must not keep assigning as focus moves to the next button (Space fires on keyup, so it is left alone).
+                        if (e.repeat && e.key === "Enter") e.preventDefault();
                       }}
                       onClick={() => assign(q)}
                     >
