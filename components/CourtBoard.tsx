@@ -1,0 +1,292 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { MessageKey } from "@/lib/i18n";
+import {
+  STATUSES,
+  categoriesOf,
+  fmtClock,
+  setsWon,
+  type Court,
+  type CourtBoardData,
+  type CourtMatch,
+  type CourtStatus,
+} from "@/lib/courts";
+import { useI18n } from "./I18nProvider";
+
+/** A table as the board shows it: the example snapshot plus the second its clock started counting. */
+type Table = Court & { sinceTick: number };
+
+const STATUS_KEY: Record<CourtStatus, MessageKey> = {
+  live: "ct.status.live",
+  warmup: "ct.status.warmup",
+  free: "ct.status.free",
+  unavailable: "ct.status.unavailable",
+};
+
+function initialTables(data: CourtBoardData): Table[] {
+  return data.tables.map((t) => ({ ...t, sinceTick: 0 }));
+}
+
+/** Event-ops board: every table of the venue, a summary bar, filters and the next-match queue. */
+export default function CourtBoard({ data }: { data: CourtBoardData }) {
+  const { t } = useI18n();
+  const [tables, setTables] = useState<Table[]>(() => initialTables(data));
+  const [queue, setQueue] = useState<CourtMatch[]>(data.queue);
+  const [done] = useState(data.matchesDone);
+  const [status, setStatus] = useState<CourtStatus | "all">("all");
+  const [category, setCategory] = useState("all");
+  const [tick, setTick] = useState(0);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const categories = useMemo(() => categoriesOf(data), [data]);
+  const firstFree = tables.find((x) => x.status === "free") ?? null;
+  const counts = useMemo(() => {
+    const c: Record<CourtStatus, number> = { live: 0, warmup: 0, free: 0, unavailable: 0 };
+    for (const x of tables) c[x.status] += 1;
+    return c;
+  }, [tables]);
+
+  const shown = tables.filter(
+    (x) =>
+      (status === "all" || x.status === status) &&
+      (category === "all" || (x.match !== null && x.match.category === category)),
+  );
+
+  const assign = (match: CourtMatch) => {
+    if (!firstFree) return;
+    const target = firstFree.id;
+    setTables((prev) =>
+      prev.map((x) =>
+        x.id === target
+          ? { ...x, status: "warmup", match, history: [], points: null, umpire: null, elapsedSec: 0, reason: null, sinceTick: tick }
+          : x,
+      ),
+    );
+    setQueue((prev) => prev.filter((q) => q.id !== match.id));
+    setNotice(t("ct.assigned", { match: `${match.a} vs ${match.b}`, n: target }));
+  };
+
+  const reset = () => {
+    setTables(initialTables(data));
+    setQueue(data.queue);
+    setStatus("all");
+    setCategory("all");
+    setNotice(t("ct.resetDone"));
+  };
+
+  return (
+    <div className="hub" id="meja">
+      <div className="hub-head">
+        <div className="wrap hub-head-row">
+          <div>
+            <p className="lbl">{t("ct.kicker")}</p>
+            <h1 className="page-title">{t("ct.title")}</h1>
+          </div>
+          <p className="hub-count">
+            <span className="badge b-sample">{t("ct.sampleBadge")}</span>
+            {" "}
+            {data.event} · {data.venue}
+          </p>
+        </div>
+      </div>
+
+      <main className="wrap hub-main">
+        <p className="banner" role="note">
+          <span aria-hidden="true">ℹ️</span>
+          <span>
+            <b>{t("ct.sampleBold")}</b> {t("ct.sampleText")}
+          </span>
+        </p>
+
+        <section className="ct-summary" aria-label={t("ct.summary")}>
+          <div className="ct-stat is-live">
+            <b>{counts.live + counts.warmup}</b>
+            <span className="lbl">{t("ct.inUse")}</span>
+            <small>{t("ct.inUseSub", { live: counts.live, warmup: counts.warmup })}</small>
+          </div>
+          <div className="ct-stat is-free">
+            <b>{counts.free}</b>
+            <span className="lbl">{t("ct.free")}</span>
+            <small>{t("ct.freeSub", { n: counts.unavailable })}</small>
+          </div>
+          <div className="ct-stat is-done">
+            <b>{done}</b>
+            <span className="lbl">{t("ct.done")}</span>
+            <small>{t("ct.doneSub")}</small>
+          </div>
+          <div className="ct-stat is-queue">
+            <b>{queue.length}</b>
+            <span className="lbl">{t("ct.queued")}</span>
+            <small>{t("ct.queuedSub")}</small>
+          </div>
+        </section>
+
+        <div className="filters ct-filters" role="group" aria-label={t("ct.filters")}>
+          <div className="f">
+            <label className="lbl" htmlFor="ct-status">{t("ct.filterStatus")}</label>
+            <select id="ct-status" value={status} onChange={(e) => setStatus(e.target.value as CourtStatus | "all")}>
+              <option value="all">{t("ct.filterAll")}</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>{t(STATUS_KEY[s])}</option>
+              ))}
+            </select>
+          </div>
+          <div className="f">
+            <label className="lbl" htmlFor="ct-category">{t("ct.filterCategory")}</label>
+            <select id="ct-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="all">{t("ct.filterAllCategories")}</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <div className="toggles">
+            <button type="button" className="btn btn-light ct-reset" onClick={reset}>{t("ct.reset")}</button>
+          </div>
+        </div>
+
+        <p className="sr" role="status" aria-live="polite">{notice}</p>
+        {notice ? <p className="ct-notice" aria-hidden="true">{notice}</p> : null}
+
+        <div className="ct-layout">
+          <section aria-label={t("ct.tables")}>
+            <p className="meta">
+              <span className="count">{t("ct.shown", { n: shown.length, total: tables.length })}</span>
+            </p>
+            {shown.length === 0 ? (
+              <div className="empty-state">
+                <div className="big" aria-hidden="true">🏓</div>
+                <h3>{t("ct.emptyTitle")}</h3>
+                <p>{t("ct.emptyText")}</p>
+              </div>
+            ) : (
+              <ul className="ct-grid">
+                {shown.map((x) => (
+                  <li key={x.id}>
+                    <TableCard table={x} tick={tick} bestOf={data.bestOf} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <aside className="ct-queue" aria-labelledby="ct-queue-title">
+            <h2 id="ct-queue-title" className="ct-queue-title">{t("ct.queueTitle")}</h2>
+            <p className="ct-queue-note">
+              {firstFree ? t("ct.queueNextFree", { n: firstFree.id }) : t("ct.queueNoFree")}
+            </p>
+            {queue.length === 0 ? (
+              <p className="ct-queue-empty">{t("ct.queueEmpty")}</p>
+            ) : (
+              <ol className="ct-queue-list">
+                {queue.map((q, i) => (
+                  <li key={q.id} className="ct-qitem">
+                    <span className="ct-qnum" aria-hidden="true">{i + 1}</span>
+                    <div className="ct-qbody">
+                      <p className="lbl ct-qcat">{q.category} · {q.round}</p>
+                      <p className="ct-qplayers">{q.a} <span>vs</span> {q.b}</p>
+                      <p className="ct-qto">
+                        {firstFree ? t("ct.suggested", { n: firstFree.id }) : t("ct.waitTable")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-hot ct-assign"
+                      disabled={!firstFree}
+                      onClick={() => assign(q)}
+                    >
+                      {t("ct.assign")}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="ct-queue-foot">{t("ct.assignNote")}</p>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function TableCard({ table, tick, bestOf }: { table: Table; tick: number; bestOf: number }) {
+  const { t } = useI18n();
+  const { status, match } = table;
+  const label = t(STATUS_KEY[status]);
+  const elapsed = (table.elapsedSec ?? 0) + (tick - table.sinceTick);
+  const [setA, setB] = setsWon(table.history);
+
+  return (
+    <article className={`ct-card is-${status}`} aria-label={`${t("ct.table", { n: table.id })}: ${label}`}>
+      <div className="ct-card-top">
+        <h3 className="ct-name">{t("ct.table", { n: table.id })}</h3>
+        <span className={`ct-badge ct-b-${status}`}>
+          {status === "live" ? <span className="ct-dot" aria-hidden="true" /> : null}
+          {label}
+        </span>
+      </div>
+
+      {match && (status === "live" || status === "warmup") ? (
+        <>
+          <p className="lbl ct-cat">{match.category} · {match.round}</p>
+          <div className="ct-board">
+            <div className="ct-row ct-row-head" aria-hidden="true">
+              <span />
+              <span className="lbl">{t("ct.sets")}</span>
+              <span className="lbl">{t("ct.game")}</span>
+            </div>
+            {[match.a, match.b].map((name, i) => {
+              const pts = table.points ? table.points[i] : null;
+              const other = table.points ? table.points[1 - i] : null;
+              const lead = pts !== null && other !== null && pts > other;
+              return (
+                <div className="ct-row" key={i}>
+                  <span className="ct-player">{name}</span>
+                  <span className="ct-sets">{status === "live" ? (i === 0 ? setA : setB) : "–"}</span>
+                  <span className={`ct-pts${lead ? " is-lead" : ""}`}>{pts === null ? "–" : pts}</span>
+                </div>
+              );
+            })}
+          </div>
+          {status === "live" ? (
+            <p className="ct-hist">
+              {table.history.length === 0
+                ? t("ct.game1")
+                : t("ct.history", { v: table.history.map(([a, b]) => `${a}–${b}`).join(", ") })}
+              {" · "}
+              {t("ct.bestOf", { n: bestOf })}
+            </p>
+          ) : (
+            <p className="ct-hist">{t("ct.warmupNote")}</p>
+          )}
+          <dl className="ct-meta">
+            <div>
+              <dt className="lbl">{t("ct.umpire")}</dt>
+              <dd className={table.umpire ? undefined : "ct-open"}>{table.umpire ?? t("ct.umpireOpen")}</dd>
+            </div>
+            <div>
+              <dt className="lbl">{status === "live" ? t("ct.elapsed") : t("ct.warmupTime")}</dt>
+              <dd className="ct-clock">{fmtClock(elapsed)}</dd>
+            </div>
+          </dl>
+        </>
+      ) : status === "free" ? (
+        <div className="ct-idle">
+          <p>{t("ct.freeText")}</p>
+          <p className="ct-idle-sub">{t("ct.freeHint")}</p>
+        </div>
+      ) : (
+        <div className="ct-idle is-off">
+          <p>{table.reason === "light" ? t("ct.reasonLight") : t("ct.reasonNet")}</p>
+          <p className="ct-idle-sub">{t("ct.offHint")}</p>
+        </div>
+      )}
+    </article>
+  );
+}
