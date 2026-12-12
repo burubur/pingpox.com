@@ -42,7 +42,8 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
   const [clock, setClock] = useState({ origin: 0, now: 0 });
   const [notice, setNotice] = useState<Notice | null>(null);
   const queueRef = useRef<HTMLElement>(null);
-  const refocus = useRef(false);
+  /** Queue position of the item just assigned, so focus can land on the one that took its place. */
+  const refocus = useRef<number | null>(null);
 
   useEffect(() => {
     const start = Date.now();
@@ -51,11 +52,13 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  // After an assignment the focused button is gone: move focus to the next one, or to the panel title.
+  // After an assignment the focused button is gone: move focus to the item that took its place, or to the panel title.
   useEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    const next = queueRef.current?.querySelector<HTMLElement>(".ct-assign:not(:disabled)");
+    const at = refocus.current;
+    if (at === null) return;
+    refocus.current = null;
+    const buttons = queueRef.current?.querySelectorAll<HTMLElement>(".ct-assign:not(:disabled)");
+    const next = buttons && buttons.length > 0 ? buttons[Math.min(at, buttons.length - 1)] : null;
     (next ?? queueRef.current?.querySelector<HTMLElement>("#ct-queue-title"))?.focus();
   }, [queue, tables]);
 
@@ -79,12 +82,12 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
     setTables((prev) =>
       prev.map((x) =>
         x.id === target
-          ? { ...x, status: "warmup", match, history: [], points: null, umpire: null, elapsedSec: 0, reason: null, sinceMs: clock.now }
+          ? { ...x, status: "warmup", match, history: [], points: null, umpire: null, elapsedSec: 0, reason: null, sinceMs: Date.now() }
           : x,
       ),
     );
     setQueue((prev) => prev.filter((q) => q.id !== match.id));
-    refocus.current = true;
+    refocus.current = Math.max(0, queue.findIndex((q) => q.id === match.id));
     setNotice({ kind: "assigned", match: `${match.a} vs ${match.b}`, n: target });
   };
 
@@ -99,7 +102,8 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
     setQueue(data.queue);
     setStatus("all");
     setCategory("all");
-    setClock((c) => ({ origin: c.now, now: c.now }));
+    const restart = Date.now();
+    setClock({ origin: restart, now: restart });
     setNotice({ kind: "reset" });
   };
 
@@ -222,6 +226,10 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
                       type="button"
                       className="btn btn-hot ct-assign"
                       disabled={!firstFree}
+                      onKeyDown={(e) => {
+                        // A held Enter must not keep assigning as focus moves to the next button.
+                        if (e.repeat) e.preventDefault();
+                      }}
                       onClick={() => assign(q)}
                     >
                       {t("ct.assign")}
