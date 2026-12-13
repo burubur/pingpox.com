@@ -70,6 +70,12 @@ export function SiteFooter({
                 <a href="/live">{t("foot.liveVideo")}</a>
               </li>
             </ul>
+            <h2>{t("foot.eventOps")}</h2>
+            <ul>
+              <li>
+                <a href="/meja">{t("foot.courtBoard")}</a>
+              </li>
+            </ul>
             <h2>{t("foot.courses")}</h2>
             <ul>
               <li>
