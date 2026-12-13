@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import {
@@ -312,6 +313,11 @@ function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: nu
               <dd className="ct-clock">{fmtClock(elapsed)}</dd>
             </div>
           </dl>
+          {table.sinceMs === null ? (
+            <Link className="btn btn-hot ct-score-link" href={`/meja/${table.id}/skor`}>
+              {t("ct.openScore")}
+            </Link>
+          ) : null}
         </>
       ) : status === "free" ? (
         <div className="ct-idle">
