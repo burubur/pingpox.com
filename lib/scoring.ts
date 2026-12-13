@@ -35,9 +35,9 @@ export function matchWinner(snap: Snapshot, bestOf: number): Side | null {
   return null;
 }
 
-/** Who serves now. The first server alternates every game; serves change every 2 points, or every point from 10–10. */
-export function serverOf(snap: Snapshot): Side {
-  const first = snap.done.length % 2;
+/** Who serves now. `opener` serves first in game 1, then the first server alternates every game; serves change every 2 points, or every point from 10–10. */
+export function serverOf(snap: Snapshot, opener: Side): Side {
+  const first = (opener + snap.done.length) % 2;
   const [a, b] = snap.points;
   const turn = a >= GAME_POINTS - 1 && b >= GAME_POINTS - 1 ? a + b : Math.floor((a + b) / 2);
   return ((first + turn) % 2) as Side;

@@ -15,7 +15,7 @@ import {
 import type { MessageKey, Vars } from "@/lib/i18n";
 import { useI18n } from "./I18nProvider";
 
-/** What the status line under the pads says, kept as data so it follows the language toggle. */
+/** What the status line under the pads says (a finished match lists the winner's games first), kept as data so it follows the language toggle. */
 type Last =
   | { kind: "hint" }
   | { kind: "plus" | "minus"; side: Side; points: [number, number] }
@@ -24,7 +24,8 @@ type Last =
   | { kind: "undo"; points: [number, number] }
   | { kind: "reset" };
 
-type State = { snap: Snapshot; history: Snapshot[]; last: Last };
+/** `opener` is who serves first in game 1. The example data does not say, so the referee picks it. */
+type State = { snap: Snapshot; history: Snapshot[]; last: Last; opener: Side };
 
 const SIDES: readonly Side[] = [0, 1];
 const LETTER = ["A", "B"] as const;
@@ -38,7 +39,7 @@ function initialSnapshot(table: Court): Snapshot {
 }
 
 function initialState(table: Court): State {
-  return { snap: initialSnapshot(table), history: [], last: { kind: "hint" } };
+  return { snap: initialSnapshot(table), history: [], last: { kind: "hint" }, opener: 0 };
 }
 
 /** Referee scoreboard for one table. The score lives in this component only: nothing is saved or synced. */
@@ -86,10 +87,10 @@ export default function CourtScoreboard({
     );
   }
 
-  const { snap, history, last } = state;
+  const { snap, history, last, opener } = state;
   const [setA, setB] = setsWon(snap.done);
   const winner = matchWinner(snap, bestOf);
-  const server = winner === null ? serverOf(snap) : null;
+  const server = winner === null ? serverOf(snap, opener) : null;
   const names = [match.a, match.b];
   const gameNo = snap.done.length + 1;
   const elapsed =
@@ -100,11 +101,12 @@ export default function CourtScoreboard({
       if (delta > 0) {
         const { next, outcome } = addPoint(prev.snap, side, bestOf);
         if (outcome === "none") return prev;
-        return { snap: next, history: [...prev.history, prev.snap], last: describe(prev.snap, next, outcome, side) };
+        return { ...prev, snap: next, history: [...prev.history, prev.snap], last: describe(prev.snap, next, outcome, side) };
       }
       const next = removePoint(prev.snap, side);
       if (!next) return prev;
       return {
+        ...prev,
         snap: next,
         history: [...prev.history, prev.snap],
         last: { kind: "minus", side, points: [next.points[0], next.points[1]] },
@@ -117,6 +119,7 @@ export default function CourtScoreboard({
       const back = prev.history[prev.history.length - 1];
       if (!back) return prev;
       return {
+        ...prev,
         snap: back,
         history: prev.history.slice(0, -1),
         last: { kind: "undo", points: [back.points[0], back.points[1]] },
@@ -125,6 +128,7 @@ export default function CourtScoreboard({
   };
 
   const reset = () => setState({ ...initialState(table), last: { kind: "reset" } });
+  const setOpener = (side: Side) => setState((prev) => ({ ...prev, opener: side }));
 
   const name = (side: Side) => names[side];
   const status = statusText(last, name, t);
@@ -185,7 +189,7 @@ export default function CourtScoreboard({
 
       {winner !== null ? (
         <p className="sb-final" role="note">
-          {t("sb.winner", { name: name(winner), a: setA, b: setB })}
+          {t("sb.winner", { name: name(winner), a: winner === 0 ? setA : setB, b: winner === 0 ? setB : setA })}
         </p>
       ) : null}
 
@@ -233,6 +237,21 @@ export default function CourtScoreboard({
       </div>
       <p className="sr" role="status" aria-live="polite">{last.kind === "hint" ? "" : status}</p>
 
+      <div className="sb-opener" role="group" aria-label={t("sb.opener")}>
+        <span>{t("sb.opener")}</span>
+        {SIDES.map((side) => (
+          <button
+            key={side}
+            type="button"
+            aria-pressed={opener === side}
+            aria-label={t("sb.openerAria", { name: name(side) })}
+            onClick={() => setOpener(side)}
+          >
+            {LETTER[side]}
+          </button>
+        ))}
+      </div>
+
       <p className="sb-foot">
         {t("sb.localNote")}{" "}
         <button type="button" className="sb-reset" onClick={reset}>
@@ -248,7 +267,7 @@ function describe(prev: Snapshot, next: Snapshot, outcome: Outcome, side: Side):
     const closed = next.done[next.done.length - 1];
     const sets = setsWon(next.done);
     return outcome === "match"
-      ? { kind: "match", side, sets }
+      ? { kind: "match", side, sets: side === 0 ? sets : [sets[1], sets[0]] }
       : { kind: "game", n: prev.done.length + 1, side, score: [closed[0], closed[1]] };
   }
   return { kind: "plus", side, points: [next.points[0], next.points[1]] };
