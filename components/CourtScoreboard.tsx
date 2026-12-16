@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtClock, setsWon, type Court } from "@/lib/courts";
 import {
   addPoint,
@@ -25,8 +25,12 @@ type Last =
   | { kind: "undo"; points: [number, number] }
   | { kind: "reset" };
 
-/** `opener` is who serves first in game 1. The example data does not say, so the referee picks it. */
-type State = { snap: Snapshot; history: Snapshot[]; last: Last; opener: Side };
+/**
+ * `opener` is who serves first in game 1. The example data does not say, so the referee picks it.
+ * `rev` is the version of the stored score this state came from: the rev it loaded or adopted, or the rev it was
+ * written as. Every change is saved immediately, checked against this rev.
+ */
+type State = { snap: Snapshot; history: Snapshot[]; last: Last; opener: Side; rev: number };
 
 const SIDES: readonly Side[] = [0, 1];
 const LETTER = ["A", "B"] as const;
@@ -40,7 +44,7 @@ function initialSnapshot(table: Court): Snapshot {
 }
 
 function initialState(table: Court): State {
-  return { snap: initialSnapshot(table), history: [], last: { kind: "hint" }, opener: 0 };
+  return { snap: initialSnapshot(table), history: [], last: { kind: "hint" }, opener: 0, rev: 0 };
 }
 
 /**
@@ -66,14 +70,12 @@ export default function CourtScoreboard({
   // False until the saved score (if any) has been restored. Controls stay disabled until then, so no change
   // can be made before the restore and then be overwritten by it.
   const [restored, setRestored] = useState(false);
-  // Rev of the stored score this tab last loaded or wrote.
-  const baseRev = useRef(0);
-
   const adopt = (v: SharedScore) => {
-    baseRev.current = v.rev;
-    setState((prev) =>
-      sameScore(prev, v) ? prev : { ...prev, snap: v.snap, opener: v.opener, history: [], last: { kind: "hint" } },
-    );
+    setState((prev) => {
+      if (v.rev < prev.rev) return prev;
+      if (sameScore(prev, v)) return prev.rev === v.rev ? prev : { ...prev, rev: v.rev };
+      return { ...prev, snap: v.snap, opener: v.opener, history: [], last: { kind: "hint" }, rev: v.rev };
+    });
   };
 
   useEffect(() => {
@@ -81,21 +83,9 @@ export default function CourtScoreboard({
     if (saved) adopt(saved);
     setRestored(true);
     // Follow newer scores written by another referee tab for this table in this browser.
-    return subscribeShared(table.id, (v) => {
-      if (v.rev > baseRev.current) adopt(v);
-    });
+    return subscribeShared(table.id, (v) => adopt(v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table.id]);
-
-  useEffect(() => {
-    if (!restored) return;
-    if (!match || (table.status !== "live" && table.status !== "warmup")) return;
-    const result = publishShared(table.id, { snap: state.snap, opener: state.opener }, baseRev.current);
-    if (result.status === "written") baseRev.current = result.value.rev;
-    else if (result.status === "stale") adopt(result.stored);
-    else baseRev.current = result.stored.rev;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, state.snap, state.opener, table.id, table.status, match]);
 
   useEffect(() => {
     const start = Date.now();
@@ -133,39 +123,62 @@ export default function CourtScoreboard({
   const elapsed =
     table.status === "live" && origin !== null ? (table.elapsedSec ?? 0) + (now - origin) / 1000 : (table.elapsedSec ?? 0);
 
+  /**
+   * Saves `next` right away, against the rev of the state it was computed from, and returns the state to keep:
+   * `next` with its new rev, or the newer stored score if another referee tab got there first.
+   * Runs inside a state updater, so it sees the latest state even during fast taps.
+   */
+  const commit = (prev: State, next: State): State => {
+    if (!match || (table.status !== "live" && table.status !== "warmup")) return next;
+    const result = publishShared(table.id, { snap: next.snap, opener: next.opener }, prev.rev);
+    if (result.status === "written") return { ...next, rev: result.value.rev };
+    if (result.status === "unchanged") return { ...next, rev: Math.max(next.rev, result.stored.rev) };
+    const v = result.stored;
+    if (sameScore(next, v)) return { ...next, rev: v.rev };
+    return { ...prev, snap: v.snap, opener: v.opener, history: [], last: { kind: "hint" }, rev: v.rev };
+  };
+
   const apply = (side: Side, delta: 1 | -1) => {
     setState((prev) => {
+      if (!restored) return prev;
       if (delta > 0) {
         const { next, outcome } = addPoint(prev.snap, side, bestOf);
         if (outcome === "none") return prev;
-        return { ...prev, snap: next, history: [...prev.history, prev.snap], last: describe(prev.snap, next, outcome, side) };
+        return commit(prev, {
+          ...prev,
+          snap: next,
+          history: [...prev.history, prev.snap],
+          last: describe(prev.snap, next, outcome, side),
+        });
       }
       const next = removePoint(prev.snap, side);
       if (!next) return prev;
-      return {
+      return commit(prev, {
         ...prev,
         snap: next,
         history: [...prev.history, prev.snap],
         last: { kind: "minus", side, points: [next.points[0], next.points[1]] },
-      };
+      });
     });
   };
 
   const undo = () => {
     setState((prev) => {
       const back = prev.history[prev.history.length - 1];
-      if (!back) return prev;
-      return {
+      if (!restored || !back) return prev;
+      return commit(prev, {
         ...prev,
         snap: back,
         history: prev.history.slice(0, -1),
         last: { kind: "undo", points: [back.points[0], back.points[1]] },
-      };
+      });
     });
   };
 
-  const reset = () => setState({ ...initialState(table), last: { kind: "reset" } });
-  const setOpener = (side: Side) => setState((prev) => ({ ...prev, opener: side }));
+  const reset = () =>
+    setState((prev) => (restored ? commit(prev, { ...initialState(table), last: { kind: "reset" }, rev: prev.rev }) : prev));
+  const setOpener = (side: Side) =>
+    setState((prev) => (restored && prev.opener !== side ? commit(prev, { ...prev, opener: side }) : prev));
 
   const name = (side: Side) => names[side];
   const status = statusText(last, name, t);
