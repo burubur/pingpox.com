@@ -12,6 +12,7 @@ import {
   type Side,
   type Snapshot,
 } from "@/lib/scoring";
+import { publishShared, readShared } from "@/lib/score-sync";
 import type { MessageKey, Vars } from "@/lib/i18n";
 import { useI18n } from "./I18nProvider";
 
@@ -42,7 +43,10 @@ function initialState(table: Court): State {
   return { snap: initialSnapshot(table), history: [], last: { kind: "hint" }, opener: 0 };
 }
 
-/** Referee scoreboard for one table. The score lives in this component only: nothing is saved or synced. */
+/**
+ * Referee scoreboard for one table. The score is saved in this browser only (localStorage) and mirrored to the
+ * read-only spectator view /meja/[court]/penonton in the same browser. Nothing is sent to a server or other devices.
+ */
 export default function CourtScoreboard({
   table,
   bestOf,
@@ -59,6 +63,22 @@ export default function CourtScoreboard({
   const [state, setState] = useState<State>(() => initialState(table));
   const [origin, setOrigin] = useState<number | null>(null);
   const [now, setNow] = useState(0);
+  // False until the saved score (if any) has been restored, so the first render never overwrites it.
+  const [restored, setRestored] = useState(false);
+
+  useEffect(() => {
+    const saved = readShared(table.id);
+    if (saved) {
+      setState((prev) => ({ ...prev, snap: saved.snap, opener: saved.opener, history: [], last: { kind: "hint" } }));
+    }
+    setRestored(true);
+  }, [table.id]);
+
+  useEffect(() => {
+    if (!restored) return;
+    if (!match || (table.status !== "live" && table.status !== "warmup")) return;
+    publishShared(table.id, { snap: state.snap, opener: state.opener });
+  }, [restored, state.snap, state.opener, table.id, table.status, match]);
 
   useEffect(() => {
     const start = Date.now();
@@ -252,6 +272,11 @@ export default function CourtScoreboard({
         ))}
       </div>
 
+      <p className="sb-foot">
+        <Link className="sb-view-link" href={`/meja/${table.id}/penonton`} target="_blank" rel="noopener">
+          {t("sb.openSpectator")}
+        </Link>
+      </p>
       <p className="sb-foot">
         {t("sb.localNote")}{" "}
         <button type="button" className="sb-reset" onClick={reset}>
