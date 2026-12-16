@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtClock, setsWon, type Court } from "@/lib/courts";
 import { matchWinner, serverOf, type Side, type Snapshot } from "@/lib/scoring";
 import { readShared, subscribeShared, type SharedScore } from "@/lib/score-sync";
@@ -16,7 +16,7 @@ function initialShared(table: Court): SharedScore {
     done: live ? table.history.map(([a, b]): [number, number] => [a, b]) : [],
     points: live && table.points ? [table.points[0], table.points[1]] : [0, 0],
   };
-  return { snap, opener: 0 };
+  return { snap, opener: 0, rev: 0 };
 }
 
 /**
@@ -34,9 +34,10 @@ export default function CourtSpectator({
   event: string;
   venue: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const match = table.match;
   const [shared, setShared] = useState<SharedScore>(() => initialShared(table));
+  const seenRev = useRef(-1);
   const [fromReferee, setFromReferee] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [origin, setOrigin] = useState<number | null>(null);
@@ -53,10 +54,13 @@ export default function CourtSpectator({
   useEffect(() => {
     const saved = readShared(table.id);
     if (saved) {
+      seenRev.current = saved.rev;
       setShared(saved);
       setFromReferee(true);
     }
     return subscribeShared(table.id, (v) => {
+      if (v.rev < seenRev.current) return;
+      seenRev.current = v.rev;
       setShared(v);
       setFromReferee(true);
       setUpdatedAt(Date.now());
@@ -93,7 +97,7 @@ export default function CourtSpectator({
   const updatedLabel =
     updatedAt === null
       ? null
-      : new Date(updatedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      : new Date(updatedAt).toLocaleTimeString(lang === "en" ? "en-GB" : "id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
   return (
     <main className="sb sp" id="penonton">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtClock, setsWon, type Court } from "@/lib/courts";
 import {
   addPoint,
@@ -12,7 +12,7 @@ import {
   type Side,
   type Snapshot,
 } from "@/lib/scoring";
-import { publishShared, readShared } from "@/lib/score-sync";
+import { publishShared, readShared, sameScore, subscribeShared, type SharedScore } from "@/lib/score-sync";
 import type { MessageKey, Vars } from "@/lib/i18n";
 import { useI18n } from "./I18nProvider";
 
@@ -63,21 +63,38 @@ export default function CourtScoreboard({
   const [state, setState] = useState<State>(() => initialState(table));
   const [origin, setOrigin] = useState<number | null>(null);
   const [now, setNow] = useState(0);
-  // False until the saved score (if any) has been restored, so the first render never overwrites it.
+  // False until the saved score (if any) has been restored. Controls stay disabled until then, so no change
+  // can be made before the restore and then be overwritten by it.
   const [restored, setRestored] = useState(false);
+  // Rev of the stored score this tab last loaded or wrote.
+  const baseRev = useRef(0);
+
+  const adopt = (v: SharedScore) => {
+    baseRev.current = v.rev;
+    setState((prev) =>
+      sameScore(prev, v) ? prev : { ...prev, snap: v.snap, opener: v.opener, history: [], last: { kind: "hint" } },
+    );
+  };
 
   useEffect(() => {
     const saved = readShared(table.id);
-    if (saved) {
-      setState((prev) => ({ ...prev, snap: saved.snap, opener: saved.opener, history: [], last: { kind: "hint" } }));
-    }
+    if (saved) adopt(saved);
     setRestored(true);
+    // Follow newer scores written by another referee tab for this table in this browser.
+    return subscribeShared(table.id, (v) => {
+      if (v.rev > baseRev.current) adopt(v);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table.id]);
 
   useEffect(() => {
     if (!restored) return;
     if (!match || (table.status !== "live" && table.status !== "warmup")) return;
-    publishShared(table.id, { snap: state.snap, opener: state.opener });
+    const result = publishShared(table.id, { snap: state.snap, opener: state.opener }, baseRev.current);
+    if (result.status === "written") baseRev.current = result.value.rev;
+    else if (result.status === "stale") adopt(result.stored);
+    else baseRev.current = result.stored.rev;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, state.snap, state.opener, table.id, table.status, match]);
 
   useEffect(() => {
@@ -228,7 +245,7 @@ export default function CourtScoreboard({
               <button
                 type="button"
                 className="sb-plus"
-                disabled={winner !== null}
+                disabled={!restored || winner !== null}
                 aria-label={t("sb.addAria", { name: name(side) })}
                 onClick={() => apply(side, 1)}
               >
@@ -238,7 +255,7 @@ export default function CourtScoreboard({
               <button
                 type="button"
                 className="sb-minus"
-                disabled={pts <= 0}
+                disabled={!restored || pts <= 0}
                 aria-label={t("sb.subAria", { name: name(side) })}
                 onClick={() => apply(side, -1)}
               >
@@ -251,7 +268,7 @@ export default function CourtScoreboard({
 
       <div className="sb-undo">
         <span>{status}</span>
-        <button type="button" disabled={history.length === 0} onClick={undo}>
+        <button type="button" disabled={!restored || history.length === 0} onClick={undo}>
           {t("sb.undo")}
         </button>
       </div>
@@ -264,6 +281,7 @@ export default function CourtScoreboard({
             key={side}
             type="button"
             aria-pressed={opener === side}
+            disabled={!restored}
             aria-label={t("sb.openerAria", { name: name(side) })}
             onClick={() => setOpener(side)}
           >
@@ -279,7 +297,7 @@ export default function CourtScoreboard({
       </p>
       <p className="sb-foot">
         {t("sb.localNote")}{" "}
-        <button type="button" className="sb-reset" onClick={reset}>
+        <button type="button" className="sb-reset" disabled={!restored} onClick={reset}>
           {t("sb.reset")}
         </button>
       </p>

@@ -8,6 +8,12 @@ import type { Side, Snapshot } from "@/lib/scoring";
 export type SharedScore = {
   snap: Snapshot;
   opener: Side;
+  /**
+   * Version of this score in this browser: every accepted referee write gets a higher rev than the one stored.
+   * Older writes are refused, so a stale referee tab cannot roll back a newer score. Missing in scores saved
+   * by the first version of this feature; those count as rev 0.
+   */
+  rev: number;
 };
 
 const PREFIX = "pingpox:scoreboard:v1:";
@@ -35,12 +41,15 @@ export function parseShared(raw: unknown): SharedScore | null {
     }
   }
   if (!v || typeof v !== "object") return null;
-  const o = v as { snap?: { done?: unknown; points?: unknown }; opener?: unknown };
+  const o = v as { snap?: { done?: unknown; points?: unknown }; opener?: unknown; rev?: unknown };
   const done = o.snap?.done;
   const points = o.snap?.points;
   if (!Array.isArray(done) || !done.every(isScore) || !isScore(points)) return null;
   if (o.opener !== 0 && o.opener !== 1) return null;
+  const rev = o.rev === undefined ? 0 : o.rev;
+  if (typeof rev !== "number" || !Number.isInteger(rev) || rev < 0) return null;
   return {
+    rev,
     snap: { done: done.map(([a, b]): [number, number] => [a, b]), points: [points[0], points[1]] },
     opener: o.opener,
   };
@@ -64,13 +73,50 @@ function openChannel(court: number): BroadcastChannel | null {
   }
 }
 
-/** Referee side: save the score locally and tell spectator tabs in this browser. */
-export function publishShared(court: number, value: SharedScore): void {
+export function sameScore(a: { snap: Snapshot; opener: Side }, b: { snap: Snapshot; opener: Side }): boolean {
+  return (
+    a.opener === b.opener &&
+    a.snap.points[0] === b.snap.points[0] &&
+    a.snap.points[1] === b.snap.points[1] &&
+    a.snap.done.length === b.snap.done.length &&
+    a.snap.done.every(([x, y], i) => x === b.snap.done[i][0] && y === b.snap.done[i][1])
+  );
+}
+
+export type PublishResult =
+  | { status: "written"; value: SharedScore }
+  /** Another referee tab stored a newer score: nothing was written, and `stored` is that newer score. */
+  | { status: "stale"; stored: SharedScore }
+  /** The stored score already equals this one: nothing was written. */
+  | { status: "unchanged"; stored: SharedScore };
+
+/**
+ * Referee side: save the score locally and tell spectator tabs in this browser.
+ * `baseRev` is the rev this tab last loaded or wrote. If storage holds a newer rev, the write is refused.
+ */
+export function publishShared(
+  court: number,
+  value: { snap: Snapshot; opener: Side },
+  baseRev: number,
+): PublishResult {
+  const stored = readShared(court);
+  if (stored && stored.rev > baseRev) return { status: "stale", stored };
+  if (stored && stored.rev === baseRev && sameScore(stored, value)) return { status: "unchanged", stored };
+  const next: SharedScore = {
+    snap: { done: value.snap.done.map(([a, b]): [number, number] => [a, b]), points: [value.snap.points[0], value.snap.points[1]] },
+    opener: value.opener,
+    rev: Math.max(stored?.rev ?? 0, baseRev) + 1,
+  };
   try {
-    window.localStorage.setItem(scoreKey(court), JSON.stringify(value));
+    window.localStorage.setItem(scoreKey(court), JSON.stringify(next));
   } catch {
     // Storage blocked: BroadcastChannel below may still reach open spectator tabs.
   }
+  broadcast(court, next);
+  return { status: "written", value: next };
+}
+
+function broadcast(court: number, value: SharedScore): void {
   const ch = openChannel(court);
   if (ch) {
     try {

@@ -624,3 +624,4 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .sp-games{text-align:center;font-family:var(--cond);font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
 .sp-games .lbl{font-family:inherit;font-weight:600;font-size:15px;color:var(--muted)}
 .sp-source{padding:8px 12px;border:1px dashed var(--line);border-radius:12px;background:#fff;font-size:14px;color:var(--muted);text-align:center}
+.sb-reset:disabled,.sb-opener button:disabled{opacity:.4;cursor:not-allowed}
