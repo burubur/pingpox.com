@@ -38,7 +38,7 @@ export function SiteHeader() {
   const pendingMobileFocus = useRef(false);
   const navId = useId();
   const onHome = path === "/";
-  const onEvents = path === "/turnamen" || !!path?.startsWith("/turnamen/");
+  const onEvents = path === "/jadwal" || path === "/turnamen" || !!path?.startsWith("/turnamen/");
   const onPlayers = path === "/pemain" || !!path?.startsWith("/pemain/");
 
   const onCourses = path === "/kursus";

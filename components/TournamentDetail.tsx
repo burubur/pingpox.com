@@ -6,6 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { registrationState } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
 import { Badges, Deadline, EventDate, Place, RegistrationAction, RegistrationStatus, Side, Val } from "./EventParts";
+import ShortcutGrid, { type Shortcut } from "./ShortcutGrid";
 import { useI18n } from "./I18nProvider";
 import YouTubeEmbed from "./YouTubeEmbed";
 
@@ -19,6 +20,20 @@ const TABS = [
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
 type TabId = (typeof TABS)[number]["id"];
+
+/**
+ * Shortcut grid on the event page. Peserta has no page yet, so it opens a "segera hadir" placeholder.
+ * Draw & Undian, Hasil and Info Event open the matching tab on this page; Jadwal opens the overview.
+ * Pertandingan opens the referee scoreboard of table 1.
+ */
+const EVENT_SHORTCUTS: readonly Shortcut[] = [
+  { label: "ev.players", href: "/peserta", icon: "people", tone: "blue", soon: true },
+  { label: "ev.draw", href: "#bagan", icon: "draw", tone: "purple" },
+  { label: "ev.schedule", href: "#ikhtisar", icon: "calendar", tone: "green" },
+  { label: "ev.matches", href: "/meja/1/skor", icon: "match", tone: "orange" },
+  { label: "ev.results", href: "#hasil", icon: "chart", tone: "red" },
+  { label: "ev.info", href: "#info", icon: "info", tone: "teal" },
+];
 
 function scrollPanelIntoView(id: string) {
   const panel = document.getElementById(id);
@@ -112,6 +127,9 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
           <Side t={t} today={today} />
         </div>
       </section>
+      <div className="wrap ev-shortcuts">
+        <ShortcutGrid items={EVENT_SHORTCUTS} label={tr("ev.menu")} />
+      </div>
       <div className={`event-shell${ready ? " tabs-ready" : ""}`}>
         <nav className="tabs" role="tablist" aria-label={tr("detail.sections")}>
           <div className="wrap">
