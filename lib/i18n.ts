@@ -475,6 +475,11 @@ const id = {
   "soon.notif.text": "Notifikasi belum tersedia.",
   "soon.profile.title": "Profil",
   "soon.profile.text": "Profil pengguna belum tersedia. Situs ini belum memiliki akun atau login.",
+  "sc.liveTable": "Live Meja",
+  "lt.title": "Live Meja",
+  "lt.note": "Ketuk satu meja untuk membuka halaman skor langsung meja itu. Data contoh, belum terhubung ke pertandingan nyata.",
+  "lt.table": "Meja {n}",
+  "lt.open": "Buka skor",
 } as const;
 
 export type MessageKey = keyof typeof id;
@@ -908,6 +913,11 @@ const en: Record<MessageKey, string> = {
   "soon.notif.text": "Notifications are not available yet.",
   "soon.profile.title": "Profile",
   "soon.profile.text": "User profiles are not available yet. This site has no accounts or login yet.",
+  "sc.liveTable": "Live Table",
+  "lt.title": "Live Table",
+  "lt.note": "Tap a table to open that table's live score page. Example data, not connected to real matches.",
+  "lt.table": "Table {n}",
+  "lt.open": "Open score",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { id, en };

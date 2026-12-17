@@ -697,3 +697,26 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .btabs a.on span{position:relative}
 .btabs a.on::before{content:"";position:absolute;top:0;width:36px;height:3px;border-radius:0 0 3px 3px;background:#f97316}
 .btabs a{position:relative}
+
+/* ---------- Live Meja table grid (top of /meja) ---------- */
+.lt{background:#0b1220;color:#fff;padding:18px 0 22px;scroll-margin-top:60px}
+.lt-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lt-title{display:flex;align-items:center;gap:8px;margin:0;font-family:var(--cond);font-weight:800;font-size:26px;text-transform:uppercase;letter-spacing:.03em;border-left:6px solid #f97316;padding-left:10px}
+.lt-dot{width:10px;height:10px;border-radius:50%;background:#f97316}
+.lt-note{margin:6px 0 14px;color:#d7dae2;font-size:14px}
+.lt-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lt-card{display:flex;flex-direction:column;gap:6px;height:100%;padding:12px;border-radius:16px;background:#111a2e;border:1px solid #2a3550;border-top:4px solid #f97316;color:#fff;text-decoration:none}
+.lt-card.is-free,.lt-card.is-unavailable{border-top-color:#3b4766}
+.lt-card:focus-visible{outline:2px solid #f97316;outline-offset:3px}
+.lt-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lt-name{font-family:var(--cond);font-weight:800;font-size:20px;text-transform:uppercase}
+.lt-status{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#1f2a44;color:#fff}
+.lt-status.st-live{background:#c2410c}
+.lt-cat{font-size:12.5px;color:#d7dae2}
+.lt-score{display:flex;align-items:baseline;justify-content:center;gap:10px;font-family:var(--cond);font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.lt-score-none{color:#a9afbd}
+.lt-sets{text-align:center;font-size:12.5px;color:#d7dae2}
+.lt-idle{font-size:13px;color:#c3c9d6;min-height:40px}
+.lt-go{margin-top:auto;align-self:flex-start;padding:3px 10px;border-radius:999px;background:#c2410c;color:#fff;font-weight:700;font-size:13px}
+@media(min-width:640px){.lt-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+@media(min-width:1000px){.lt-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
