@@ -720,3 +720,4 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .lt-go{margin-top:auto;align-self:flex-start;padding:3px 10px;border-radius:999px;background:#c2410c;color:#fff;font-weight:700;font-size:13px}
 @media(min-width:640px){.lt-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
 @media(min-width:1000px){.lt-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.lt-go-off{background:#1f2a44;color:#c3c9d6}

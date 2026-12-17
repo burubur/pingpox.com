@@ -35,7 +35,9 @@ export default function LiveTableGrid({ data }: { data: CourtBoardData }) {
             const [sa, sb] = setsWon(table.history);
             return (
               <li key={table.id}>
-                <Link className={`lt-card is-${table.status}`} href={`/meja/${table.id}/skor`}>
+                {(() => {
+                  const inner = (
+                    <>
                   <span className="lt-card-top">
                     <span className="lt-name">{t("lt.table", { n: table.id })}</span>
                     <span className={`lt-status st-${table.status}`}>{t(STATUS_KEY[table.status])}</span>
@@ -69,10 +71,24 @@ export default function LiveTableGrid({ data }: { data: CourtBoardData }) {
                         : t("ct.freeText")}
                     </span>
                   )}
-                  <span className="lt-go">
-                    {t("lt.open")} <span aria-hidden="true">›</span>
-                  </span>
-                </Link>
+                  {playable ? (
+                    <span className="lt-go">
+                      {t("lt.open")} <span aria-hidden="true">›</span>
+                    </span>
+                  ) : (
+                    <span className="lt-go lt-go-off">{t("lt.noScore")}</span>
+                  )}
+                    </>
+                  );
+                  // Free or unavailable tables have no scoreboard, so their card is not a link.
+                  return playable ? (
+                    <Link className={`lt-card is-${table.status}`} href={`/meja/${table.id}/skor`}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className={`lt-card is-${table.status}`}>{inner}</div>
+                  );
+                })()}
               </li>
             );
           })}

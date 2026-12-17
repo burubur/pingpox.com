@@ -12,7 +12,7 @@ const SHORTCUTS: readonly Shortcut[] = [
   { label: "sc.calendar", href: CALENDAR_HREF, icon: "month", tone: "green" },
   { label: "sc.players", href: "/pemain", icon: "people", tone: "orange" },
   { label: "sc.draw", href: "/undian", icon: "draw", tone: "purple", soon: true },
-  { label: "sc.referee", href: "/meja", icon: "whistle", tone: "teal" },
+  { label: "sc.referee", href: "/meja#meja", icon: "whistle", tone: "teal" },
   { label: "sc.resultsRanking", href: "/hasil", icon: "chart", tone: "red" },
   { label: "sc.liveTable", href: "/meja#live-meja", icon: "match", tone: "orange" },
 ];

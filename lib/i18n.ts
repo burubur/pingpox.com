@@ -480,6 +480,7 @@ const id = {
   "lt.note": "Ketuk satu meja untuk membuka halaman skor langsung meja itu. Data contoh, belum terhubung ke pertandingan nyata.",
   "lt.table": "Meja {n}",
   "lt.open": "Buka skor",
+  "lt.noScore": "Belum ada skor",
 } as const;
 
 export type MessageKey = keyof typeof id;
@@ -918,6 +919,7 @@ const en: Record<MessageKey, string> = {
   "lt.note": "Tap a table to open that table's live score page. Example data, not connected to real matches.",
   "lt.table": "Table {n}",
   "lt.open": "Open score",
+  "lt.noScore": "No score yet",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { id, en };
