@@ -660,14 +660,16 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .soon-title{margin:0;font-family:var(--cond);font-weight:800;font-size:30px;text-transform:uppercase}
 
 /* ---------- mobile bottom tab bar ---------- */
-.btabs{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#ffffff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+.btabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#ffffff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
 .btabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#5d6472;text-decoration:none;font-size:12px;font-weight:600}
 .btabs a svg{width:24px;height:24px}
 .btabs a.on{color:var(--blue)}
 body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 @media(min-width:760px){
   .btabs{display:none}
   body{padding-bottom:0}
+  html{scroll-padding-bottom:0}
   .sc-grid{gap:14px}
   .sc-btn{min-height:128px}
   .sc-label{font-size:19px}

@@ -107,7 +107,14 @@ function Item({ item, label, soon }: { item: Shortcut; label: string; soon: stri
   // which the event page's tabs listen to.
   if (item.href.startsWith("#")) {
     return (
-      <a href={item.href} className={className}>
+      <a
+        href={item.href}
+        className={className}
+        onClick={() => {
+          // Same hash again: the browser fires no hashchange, so send one for the tab listener.
+          if (window.location.hash === item.href) window.dispatchEvent(new HashChangeEvent("hashchange"));
+        }}
+      >
         {body}
       </a>
     );
