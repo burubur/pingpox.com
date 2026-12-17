@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { eventHref, fmtRange, isLive, isPast, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
+import { LIST_HREF } from "@/lib/chrome";
 import { useI18n } from "./I18nProvider";
 import YouTubeEmbed from "./YouTubeEmbed";
 
@@ -38,7 +39,7 @@ export default function LiveList({ tournaments, buildDay }: { tournaments: Tourn
             <div className="big" aria-hidden="true">📺</div>
             <h3>{tr("live.emptyTitle")}</h3>
             <p>{tr("live.emptyText")}</p>
-            <Link className="btn btn-hot" href="/#jadwal">{tr("live.allEvents")}</Link>
+            <Link className="btn btn-hot" href={LIST_HREF}>{tr("live.allEvents")}</Link>
           </div>
         ) : (
           <ul className="live-list">

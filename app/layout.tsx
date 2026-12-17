@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import { GoatCounterPageviews } from "@/components/GoatCounter";
 import { I18nProvider } from "@/components/I18nProvider";
+import BottomTabs from "@/components/BottomTabs";
 import { SiteFooter } from "@/components/SiteChrome";
 import { SiteHeader } from "@/components/SiteNav";
 import { GOATCOUNTER_ENDPOINT, GOATCOUNTER_SCRIPT_SRC } from "@/lib/goatcounter";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SiteHeader />
           {children}
           <SiteFooter updated={updated} events={events} buildDay={buildDay} />
+          <BottomTabs />
         </I18nProvider>
         <SpeedInsights />
         <Analytics />

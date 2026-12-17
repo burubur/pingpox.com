@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CourtBoard from "@/components/CourtBoard";
+import LiveTableGrid from "@/components/LiveTableGrid";
 import { getCourtBoard } from "@/lib/courts";
 
 const TITLE = "Meja & court";
@@ -14,5 +15,11 @@ export const metadata: Metadata = {
 };
 
 export default function CourtsPage() {
-  return <CourtBoard data={getCourtBoard()} />;
+  const data = getCourtBoard();
+  return (
+    <>
+      <LiveTableGrid data={data} />
+      <CourtBoard data={data} />
+    </>
+  );
 }

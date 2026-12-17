@@ -20,8 +20,8 @@ export type ChromeEvent = {
   tone: number;
 };
 
-export const LIST_HREF = "/#jadwal";
-export const CALENDAR_HREF = "/?tampilan=kalender#jadwal";
+export const LIST_HREF = "/jadwal";
+export const CALENDAR_HREF = "/jadwal?tampilan=kalender";
 
 /** Dated public events, including ones that are already over. Sample rows are omitted. */
 export function chromeCandidates(tournaments: Tournament[]): ChromeEvent[] {

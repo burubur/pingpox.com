@@ -1,6 +1,5 @@
-import { Suspense } from "react";
-import { HomeHero } from "@/components/HomeHero";
-import { TournamentBrowserStatic, TournamentBrowserWithParams } from "@/components/TournamentBrowser";
+import LegacyListRedirect from "@/components/LegacyListRedirect";
+import ShortcutHome from "@/components/ShortcutHome";
 import { chromeCandidates } from "@/lib/chrome";
 import { getSiteData } from "@/lib/data";
 import { todayKey } from "@/lib/tournament";
@@ -8,18 +7,11 @@ import { todayKey } from "@/lib/tournament";
 export default function Home() {
   const { tournaments } = getSiteData();
   const buildDay = todayKey("Asia/Jakarta");
-  const props = {
-    tournaments,
-    buildDay,
-    hasSample: tournaments.some((t) => t.sample),
-  };
-  // Static HTML carries the unfiltered list; the client then applies filters from the URL.
+  const events = chromeCandidates(tournaments);
   return (
     <>
-      <HomeHero events={chromeCandidates(tournaments)} buildDay={buildDay} total={tournaments.length} />
-      <Suspense fallback={<TournamentBrowserStatic {...props} />}>
-        <TournamentBrowserWithParams {...props} />
-      </Suspense>
+      <LegacyListRedirect />
+      <ShortcutHome events={events} buildDay={buildDay} total={tournaments.length} />
     </>
   );
 }
