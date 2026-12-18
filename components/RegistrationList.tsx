@@ -6,6 +6,7 @@ import { isRegistrationOpen, registrationState } from "@/lib/registration";
 import { eventHref, fmtRange, placeLine, type DayKey, type Tournament } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
 import { Deadline, RegistrationAction, Val } from "./EventParts";
+import { LIST_HREF } from "@/lib/chrome";
 import { useI18n } from "./I18nProvider";
 
 /** Tournaments with registration currently open, soonest deadline first, with a province filter. */
@@ -68,7 +69,7 @@ export default function RegistrationList({ tournaments, buildDay }: { tournament
             <div className="big" aria-hidden="true">📝</div>
             <h3>{tr("reg.emptyTitle")}</h3>
             <p>{tr("reg.emptyText")}</p>
-            <Link className="btn btn-hot" href="/#jadwal">{tr("reg.allEvents")}</Link>
+            <Link className="btn btn-hot" href={LIST_HREF}>{tr("reg.allEvents")}</Link>
           </div>
         ) : rows.length === 0 ? (
           <div className="empty-state">
@@ -109,7 +110,7 @@ export default function RegistrationList({ tournaments, buildDay }: { tournament
         )}
         {tba > 0 && (
           <p className="found">
-            {tr("reg.tbaNote", { n: tba })} <Link href="/#jadwal">{tr("reg.allEvents")}</Link>
+            {tr("reg.tbaNote", { n: tba })} <Link href={LIST_HREF}>{tr("reg.allEvents")}</Link>
           </p>
         )}
       </main>
