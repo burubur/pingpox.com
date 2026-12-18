@@ -616,6 +616,16 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .sb-opener button{min-width:44px;min-height:44px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-family:var(--cond);font-weight:800;font-size:18px;cursor:pointer}
 .sb-opener button[aria-pressed="true"]{border-color:var(--night);background:var(--night);color:#fff}
 .sb-opener button:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
+.sb-view-link{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--blue-2);font-weight:700;text-decoration:none}
+.sb-view-link:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
+.sp-ro{background:var(--night);color:#fff}
+.sp-pad{padding-bottom:16px}
+.sp-pts{font-size:104px}
+.sp-games{text-align:center;font-family:var(--cond);font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.sp-games .lbl{font-family:inherit;font-weight:600;font-size:15px;color:var(--muted)}
+.sp-source{padding:8px 12px;border:1px dashed var(--line);border-radius:12px;background:#fff;font-size:14px;color:var(--muted);text-align:center}
+.sb-reset:disabled,.sb-opener button:disabled{opacity:.4;cursor:not-allowed}
+
 
 /* ---------- shortcut-menu home ---------- */
 .sh{background:#0b1220;color:#fff;padding-bottom:20px}
