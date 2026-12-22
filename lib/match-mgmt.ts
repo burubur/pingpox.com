@@ -559,7 +559,9 @@ function drawSlots(draw: Draw, tables: number): { m: ScheduledMatch; wave: numbe
  */
 export function scheduleEventDraws(ev: ManagedEvent): ManagedEvent {
   const drawn = ev.divisions.filter((d) => d.draw !== null);
-  if (drawn.length < 2) return ev;
+  // With no draw there is nothing to place. A single remaining draw is spread over the full
+  // event window again, because it may have been packed next to draws that were cleared.
+  if (drawn.length === 0) return ev;
   const tables = Math.max(1, ev.settings.tables);
   const planned = drawn.map((d) => {
     const draw = structuredClone(d.draw) as Draw;
