@@ -53,6 +53,9 @@ type Notice = { text: string; tone: "ok" | "warn" } | null;
 export default function MatchManagement() {
   const { t, lang } = useI18n();
   const [store, setStore] = useState<Store | null>(null);
+  // Latest store, also updated right away on each change, so async work (file import) never saves a stale copy.
+  const storeRef = useRef<Store | null>(null);
+  storeRef.current = store;
   const [tab, setTab] = useState<Tab>("players");
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -75,9 +78,11 @@ export default function MatchManagement() {
 
   /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
   const update = (fn: (s: Store) => Store): boolean => {
-    if (!store) return false;
-    const next = fn(store);
+    const current = storeRef.current;
+    if (!current) return false;
+    const next = fn(current);
     const ok = saveStore(next);
+    storeRef.current = next;
     setStore(next);
     if (!ok) setNotice({ text: t("mm.saveFailed"), tone: "warn" });
     return ok;
@@ -286,7 +291,7 @@ export default function MatchManagement() {
         report.skipped.push({ row: row.row, reason: t("mm.imp.errAge", { name }) });
         continue;
       }
-      valid.push({ row: { ...row, name }, age, division: row.division.trim().replace(/\s+/g, " ") });
+      valid.push({ row: { ...row, name }, age, division: row.division.trim().replace(/\s+/g, " ").slice(0, 40) });
     }
     if (valid.length === 0) return report;
 
@@ -301,7 +306,7 @@ export default function MatchManagement() {
       for (const v of valid) {
         let target = v.division ? divisions.find((d) => labelOf(d) === norm(v.division)) : divisions.find((d) => d.id === activeId);
         if (!target && v.division) {
-          target = newDivision(v.division.slice(0, 40));
+          target = newDivision(v.division);
           divisions = [...divisions, target];
           report.created.push(target.name);
         }

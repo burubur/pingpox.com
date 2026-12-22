@@ -24,7 +24,7 @@ const HEADERS: Record<ImportField, string[]> = {
   name: ["nama", "nama pemain", "nama peserta", "name", "player", "player name", "peserta", "pemain"],
   region: ["wilayah", "kota", "kota/kabupaten", "kota / kabupaten", "kabupaten", "daerah", "region", "city"],
   age: ["umur", "usia", "age"],
-  ptm: ["ptm", "klub", "club", "ptm/klub", "ptm / klub", "ptm (klub)"],
+  ptm: ["ptm", "klub", "club", "ptm/klub", "ptm / klub", "ptm (klub)", "ptm (club)", "club name", "nama klub", "nama ptm"],
   division: ["divisi", "divisi (opsional)", "divisi(opsional)", "kelas", "kategori", "division", "division (optional)", "category", "class"],
 };
 
@@ -137,6 +137,17 @@ export function checkXlsxArchive(buf: ArrayBuffer): "ok" | "invalid" | "tooLarge
   return "ok";
 }
 
+/**
+ * Decodes CSV text: UTF-8 when valid, otherwise Windows-1252, which Excel on Windows often uses.
+ */
+export function decodeText(buf: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buf);
+  }
+}
+
 export type ReadResult = { ok: true; table: unknown[][] } | { ok: false; reason: "tooLarge" | "unreadable" | "unsupported" };
 
 /** Reads an .xlsx or .csv file into raw rows. */
@@ -145,7 +156,7 @@ export async function readImportFile(file: File): Promise<ReadResult> {
   const lower = file.name.toLowerCase();
   try {
     if (lower.endsWith(".csv") || lower.endsWith(".txt") || file.type === "text/csv") {
-      return { ok: true, table: parseDelimited(await file.text()) };
+      return { ok: true, table: parseDelimited(decodeText(await file.arrayBuffer())) };
     }
     if (lower.endsWith(".xlsx")) {
       const buf = await file.arrayBuffer();
