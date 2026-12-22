@@ -1,0 +1,449 @@
+// Match management trial (/kelola): events, participant registration, shared player directory,
+// seeding and the draw. Everything is stored in this browser's localStorage only (trial data).
+
+export type Player = {
+  id: string;
+  name: string;
+  /** Kota / kabupaten. */
+  region: string;
+  age: number;
+  /** PTM / klub. */
+  ptm: string;
+  example?: boolean;
+};
+
+export type Entry = {
+  playerId: string;
+  category: string;
+  /** Seed number (1 = top seed) or null when unseeded. */
+  seed: number | null;
+};
+
+export type Format = "pool" | "knockout";
+
+export type EventSettings = {
+  name: string;
+  division: string;
+  format: Format;
+  poolSize: 3 | 4 | 5;
+  advance: 1 | 2;
+  startTime: string;
+  endTime: string;
+  tables: number;
+};
+
+export type PoolMatch = { round: number; a: string; b: string; table: number; time: string };
+
+export type Pool = { name: string; players: string[]; matches: PoolMatch[] };
+
+export type BracketMatch = { no: number; a: string | null; b: string | null; table: number | null; time: string };
+
+export type Draw =
+  | { kind: "pool"; at: number; pools: Pool[]; ptmClashes: number }
+  | { kind: "knockout"; at: number; size: number; rounds: number; matches: BracketMatch[] };
+
+export type ManagedEvent = {
+  id: string;
+  settings: EventSettings;
+  entries: Entry[];
+  draw: Draw | null;
+  example?: boolean;
+};
+
+export type Store = {
+  version: 1;
+  players: Player[];
+  events: ManagedEvent[];
+  activeId: string;
+};
+
+export const STORAGE_KEY = "pingpox:kelola:v1";
+export const MAX_TABLES = 12;
+
+export const DEFAULT_SETTINGS: EventSettings = {
+  name: "",
+  division: "",
+  format: "pool",
+  poolSize: 4,
+  advance: 2,
+  startTime: "09:00",
+  endTime: "17:00",
+  tables: 4,
+};
+
+export function newId(prefix: string): string {
+  return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+}
+
+export function emptyStore(): Store {
+  const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, entries: [], draw: null };
+  return { version: 1, players: [], events: [ev], activeId: ev.id };
+}
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
+const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+
+function parseSettings(v: unknown): EventSettings {
+  const s = isObj(v) ? v : {};
+  const poolSize = num(s.poolSize, 4);
+  const advance = num(s.advance, 2);
+  const tables = Math.round(num(s.tables, 4));
+  return {
+    name: str(s.name),
+    division: str(s.division),
+    format: s.format === "knockout" ? "knockout" : "pool",
+    poolSize: poolSize === 3 || poolSize === 5 ? poolSize : 4,
+    advance: advance === 1 ? 1 : 2,
+    startTime: /^\d{2}:\d{2}$/.test(str(s.startTime)) ? str(s.startTime) : "09:00",
+    endTime: /^\d{2}:\d{2}$/.test(str(s.endTime)) ? str(s.endTime) : "17:00",
+    tables: Math.min(MAX_TABLES, Math.max(1, tables)),
+  };
+}
+
+function parseDraw(v: unknown, players: Set<string>): Draw | null {
+  if (!isObj(v)) return null;
+  const known = (id: unknown): id is string => typeof id === "string" && players.has(id);
+  if (v.kind === "pool" && Array.isArray(v.pools)) {
+    const pools: Pool[] = [];
+    for (const p of v.pools) {
+      if (!isObj(p) || !Array.isArray(p.players)) return null;
+      const ids = p.players.filter(known);
+      const matches: PoolMatch[] = Array.isArray(p.matches)
+        ? p.matches
+            .filter((m): m is Record<string, unknown> => isObj(m) && known(m.a) && known(m.b))
+            .map((m) => ({ round: num(m.round, 1), a: m.a as string, b: m.b as string, table: num(m.table, 1), time: str(m.time) }))
+        : [];
+      pools.push({ name: str(p.name, "?"), players: ids, matches });
+    }
+    return { kind: "pool", at: num(v.at, 0), pools, ptmClashes: num(v.ptmClashes, 0) };
+  }
+  if (v.kind === "knockout" && Array.isArray(v.matches)) {
+    const matches: BracketMatch[] = v.matches.filter(isObj).map((m, i) => ({
+      no: num(m.no, i + 1),
+      a: known(m.a) ? m.a : null,
+      b: known(m.b) ? m.b : null,
+      table: typeof m.table === "number" ? m.table : null,
+      time: str(m.time),
+    }));
+    return { kind: "knockout", at: num(v.at, 0), size: num(v.size, 2), rounds: num(v.rounds, 1), matches };
+  }
+  return null;
+}
+
+/** Parses stored JSON. Returns null when it is unreadable, so the caller starts from an empty store. */
+export function parseStore(raw: string | null): Store | null {
+  if (!raw) return null;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isObj(v) || !Array.isArray(v.players) || !Array.isArray(v.events)) return null;
+  const players: Player[] = v.players.filter(isObj).flatMap((p) =>
+    typeof p.id === "string" && typeof p.name === "string"
+      ? [{ id: p.id, name: p.name, region: str(p.region), age: num(p.age, 0), ptm: str(p.ptm), ...(p.example === true ? { example: true } : {}) }]
+      : [],
+  );
+  const ids = new Set(players.map((p) => p.id));
+  const events: ManagedEvent[] = v.events.filter(isObj).flatMap((e) => {
+    if (typeof e.id !== "string") return [];
+    const entries: Entry[] = Array.isArray(e.entries)
+      ? e.entries
+          .filter((x): x is Record<string, unknown> => isObj(x) && typeof x.playerId === "string" && ids.has(x.playerId))
+          .map((x) => ({ playerId: x.playerId as string, category: str(x.category), seed: typeof x.seed === "number" && x.seed >= 1 ? x.seed : null }))
+      : [];
+    const inEvent = new Set(entries.map((x) => x.playerId));
+    return [{ id: e.id, settings: parseSettings(e.settings), entries, draw: parseDraw(e.draw, inEvent), ...(e.example === true ? { example: true } : {}) }];
+  });
+  if (events.length === 0) return null;
+  const activeId = typeof v.activeId === "string" && events.some((e) => e.id === v.activeId) ? v.activeId : events[0].id;
+  return { version: 1, players, events, activeId };
+}
+
+export function loadStore(): Store | null {
+  try {
+    return parseStore(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function saveStore(store: Store): boolean {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** A player already in the directory with the same name, PTM and wilayah (case-insensitive). */
+export function findSamePlayer(players: Player[], p: { name: string; ptm: string; region: string }): Player | undefined {
+  return players.find((x) => norm(x.name) === norm(p.name) && norm(x.ptm) === norm(p.ptm) && norm(x.region) === norm(p.region));
+}
+
+// ---------- example data ----------
+
+export const EXAMPLE_PLAYERS: Omit<Player, "id">[] = [
+  { name: "Rizky Pratama", region: "Kota Bandung", age: 24, ptm: "PTM Garuda Bandung" },
+  { name: "Dimas Saputra", region: "Kota Surabaya", age: 27, ptm: "PTM Bintang Timur" },
+  { name: "Fajar Nugroho", region: "Kota Semarang", age: 22, ptm: "PTM Rajawali Semarang" },
+  { name: "Aldi Kurniawan", region: "Kota Malang", age: 19, ptm: "PTM Arema Pingpong" },
+  { name: "Bayu Setiawan", region: "Kota Yogyakarta", age: 31, ptm: "PTM Mataram" },
+  { name: "Hendra Wijaya", region: "Kota Bandung", age: 26, ptm: "PTM Garuda Bandung" },
+  { name: "Ilham Ramadhan", region: "Kab. Bogor", age: 21, ptm: "PTM Pajajaran" },
+  { name: "Yoga Permana", region: "Kota Surabaya", age: 29, ptm: "PTM Bintang Timur" },
+  { name: "Satria Maulana", region: "Kota Medan", age: 23, ptm: "PTM Deli Serdang" },
+  { name: "Reza Firmansyah", region: "Kota Semarang", age: 25, ptm: "PTM Rajawali Semarang" },
+  { name: "Agus Salim", region: "Kota Makassar", age: 34, ptm: "PTM Losari" },
+  { name: "Dedi Kurnia", region: "Kota Malang", age: 20, ptm: "PTM Arema Pingpong" },
+  { name: "Farhan Hidayat", region: "Kab. Bogor", age: 28, ptm: "PTM Pajajaran" },
+  { name: "Galih Prakoso", region: "Kota Yogyakarta", age: 18, ptm: "PTM Mataram" },
+  { name: "Naufal Akbar", region: "Kota Bandung", age: 22, ptm: "PTM Garuda Bandung" },
+  { name: "Wahyu Santoso", region: "Kota Medan", age: 30, ptm: "PTM Deli Serdang" },
+];
+
+export const EXAMPLE_SEEDS = 4;
+
+// ---------- draw ----------
+
+export type Rng = () => number;
+
+export function shuffle<T>(arr: readonly T[], rng: Rng = Math.random): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Pool letter: 0 -> A, 25 -> Z, 26 -> AA. */
+export function poolName(i: number): string {
+  let s = "";
+  let n = i;
+  do {
+    s = String.fromCharCode(65 + (n % 26)) + s;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return s;
+}
+
+function toMinutes(t: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(t);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function fmtMinutes(m: number): string {
+  const x = ((m % 1440) + 1440) % 1440;
+  return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0");
+}
+
+/**
+ * Time for each match of the whole schedule: every wave of `tables` parallel matches starts at the
+ * next slot inside the event window. Empty strings when the window is not valid.
+ */
+function scheduleTimes(count: number, tables: number, start: string, end: string): string[] {
+  const s = toMinutes(start);
+  const e = toMinutes(end);
+  if (s === null || e === null || e <= s) return Array(count).fill("");
+  const waves = Math.max(1, Math.ceil(count / tables));
+  const step = Math.max(15, Math.floor((e - s) / waves / 5) * 5);
+  return Array.from({ length: count }, (_, i) => fmtMinutes(s + Math.floor(i / tables) * step));
+}
+
+type DrawPlayer = { id: string; seed: number | null; ptm: string };
+
+/** Seeded players first (by seed), then the unseeded ones in random order. */
+function orderForDraw(players: DrawPlayer[], rng: Rng): { seeded: DrawPlayer[]; unseeded: DrawPlayer[] } {
+  const seeded = players.filter((p) => p.seed !== null).sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0));
+  const unseeded = shuffle(
+    players.filter((p) => p.seed === null),
+    rng,
+  );
+  return { seeded, unseeded };
+}
+
+/** Round-robin pairings with the circle method. Returns rounds of [a, b] pairs. */
+export function roundRobin(ids: string[]): { round: number; a: string; b: string }[] {
+  const list: (string | null)[] = [...ids];
+  if (list.length < 2) return [];
+  if (list.length % 2 === 1) list.push(null);
+  const n = list.length;
+  const out: { round: number; a: string; b: string }[] = [];
+  for (let r = 0; r < n - 1; r++) {
+    for (let i = 0; i < n / 2; i++) {
+      const a = list[i];
+      const b = list[n - 1 - i];
+      if (a !== null && b !== null) {
+        // Alternate who is listed first so the top player is not always on the left.
+        out.push(r % 2 === 0 || i > 0 ? { round: r + 1, a, b } : { round: r + 1, a: b, b: a });
+      }
+    }
+    // Rotate all but the first position.
+    const last = list.pop() as string | null;
+    list.splice(1, 0, last);
+  }
+  return out;
+}
+
+/**
+ * Pool draw. Number of pools = ceil(n / poolSize), sizes as even as possible.
+ * Seeds are placed in snake order (1 -> A, 2 -> B, ... last pool, then back), so top seeds land in
+ * different pools. Unseeded players go to the pool with room that has the fewest club mates,
+ * then the fewest players. A repair pass then swaps unseeded players between pools while that
+ * reduces same-PTM pairs.
+ */
+export function drawPools(players: DrawPlayer[], s: EventSettings, rng: Rng = Math.random): Extract<Draw, { kind: "pool" }> {
+  const n = players.length;
+  const count = Math.max(1, Math.ceil(n / s.poolSize));
+  const pools: string[][] = Array.from({ length: count }, () => []);
+  const base = Math.floor(n / count);
+  const extra = n % count;
+  const capacity = pools.map((_, i) => base + (i < extra ? 1 : 0));
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const { seeded, unseeded } = orderForDraw(players, rng);
+
+  seeded.forEach((p, k) => {
+    const cycle = Math.floor(k / count);
+    const pos = k % count;
+    let idx = cycle % 2 === 0 ? pos : count - 1 - pos;
+    if (pools[idx].length >= capacity[idx]) idx = pools.findIndex((pool, i) => pool.length < capacity[i]);
+    pools[idx].push(p.id);
+  });
+
+  for (const p of unseeded) {
+    let best = -1;
+    let bestKey: [number, number] | null = null;
+    for (let i = 0; i < count; i++) {
+      if (pools[i].length >= capacity[i]) continue;
+      const mates = pools[i].filter((id) => p.ptm.trim() !== "" && norm(byId.get(id)?.ptm ?? "") === norm(p.ptm)).length;
+      const key: [number, number] = [mates, pools[i].length];
+      if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) {
+        best = i;
+        bestKey = key;
+      }
+    }
+    pools[best].push(p.id);
+  }
+
+  // Repair pass: seeds stay where the snake put them, but unseeded players may swap pools
+  // when that lowers the number of same-PTM pairs and keeps pool sizes unchanged.
+  const ptmOf = (id: string) => norm(byId.get(id)?.ptm ?? "");
+  const clashScore = () => {
+    let c = 0;
+    for (const pool of pools) {
+      const seen = new Map<string, number>();
+      for (const id of pool) {
+        const k = ptmOf(id);
+        if (!k) continue;
+        const n0 = seen.get(k) ?? 0;
+        c += n0;
+        seen.set(k, n0 + 1);
+      }
+    }
+    return c;
+  };
+  const isSeeded = (id: string) => byId.get(id)?.seed != null;
+  for (let pass = 0; pass < 20; pass++) {
+    let improved = false;
+    const before = clashScore();
+    if (before === 0) break;
+    outer: for (let i = 0; i < count; i++) {
+      for (let a = 0; a < pools[i].length; a++) {
+        if (isSeeded(pools[i][a])) continue;
+        for (let j = i + 1; j < count; j++) {
+          for (let b = 0; b < pools[j].length; b++) {
+            if (isSeeded(pools[j][b])) continue;
+            [pools[i][a], pools[j][b]] = [pools[j][b], pools[i][a]];
+            if (clashScore() < before) {
+              improved = true;
+              break outer;
+            }
+            [pools[i][a], pools[j][b]] = [pools[j][b], pools[i][a]];
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+
+  // Order inside a pool: seeds first, then the order they were drawn.
+  const rank = (id: string) => byId.get(id)?.seed ?? Number.MAX_SAFE_INTEGER;
+  let clashes = 0;
+  const result: Pool[] = pools.map((ids, i) => {
+    const sorted = [...ids].sort((a, b) => rank(a) - rank(b));
+    const ptms = sorted.map((id) => norm(byId.get(id)?.ptm ?? "")).filter((x) => x !== "");
+    clashes += ptms.length - new Set(ptms).size;
+    return { name: poolName(i), players: sorted, matches: [] };
+  });
+
+  // Schedule round by round across pools: every pool plays its round 1 before round 2.
+  const perPool = result.map((p) => roundRobin(p.players));
+  const maxRound = Math.max(0, ...perPool.map((m) => m.reduce((x, y) => Math.max(x, y.round), 0)));
+  const tables = Math.max(1, s.tables);
+  const slot: { pool: number; round: number; a: string; b: string }[] = [];
+  for (let r = 1; r <= maxRound; r++) {
+    perPool.forEach((ms, pi) => ms.filter((m) => m.round === r).forEach((m) => slot.push({ pool: pi, round: r, a: m.a, b: m.b })));
+  }
+  const times = scheduleTimes(slot.length, tables, s.startTime, s.endTime);
+  slot.forEach((m, i) => {
+    result[m.pool].matches.push({ round: m.round, a: m.a, b: m.b, table: (i % tables) + 1, time: times[i] });
+  });
+
+  return { kind: "pool", at: Date.now(), pools: result, ptmClashes: clashes };
+}
+
+/** Standard bracket order of seed positions for a bracket of `size` (power of two). */
+export function bracketOrder(size: number): number[] {
+  let order = [1];
+  while (order.length < size) {
+    const n = order.length * 2;
+    const next: number[] = [];
+    for (const x of order) next.push(x, n + 1 - x);
+    order = next;
+  }
+  return order;
+}
+
+/**
+ * Knockout draw. Bracket size is the next power of two; byes go to the top seed positions.
+ * Seeded players take seed positions 1..k; unseeded players fill the rest at random.
+ */
+export function drawKnockout(players: DrawPlayer[], s: EventSettings, rng: Rng = Math.random): Extract<Draw, { kind: "knockout" }> {
+  const n = players.length;
+  let size = 2;
+  while (size < n) size *= 2;
+  const { seeded, unseeded } = orderForDraw(players, rng);
+  const slots: (string | null)[] = Array(size).fill(null);
+  [...seeded, ...unseeded].forEach((p, i) => {
+    slots[i] = p.id;
+  });
+  const order = bracketOrder(size);
+  const tables = Math.max(1, s.tables);
+  const matches: BracketMatch[] = [];
+  for (let i = 0; i < size; i += 2) {
+    matches.push({ no: i / 2 + 1, a: slots[order[i] - 1], b: slots[order[i + 1] - 1], table: null, time: "" });
+  }
+  const played = matches.filter((m) => m.a !== null && m.b !== null);
+  const times = scheduleTimes(played.length, tables, s.startTime, s.endTime);
+  played.forEach((m, i) => {
+    m.table = (i % tables) + 1;
+    m.time = times[i];
+  });
+  return { kind: "knockout", at: Date.now(), size, rounds: Math.log2(size), matches };
+}
+
+export function runDraw(ev: ManagedEvent, players: Player[], rng: Rng = Math.random): Draw | null {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const list: DrawPlayer[] = ev.entries.map((e) => ({ id: e.playerId, seed: e.seed, ptm: byId.get(e.playerId)?.ptm ?? "" }));
+  if (list.length < 2) return null;
+  return ev.settings.format === "knockout" ? drawKnockout(list, ev.settings, rng) : drawPools(list, ev.settings, rng);
+}
