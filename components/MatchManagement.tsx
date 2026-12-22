@@ -171,8 +171,8 @@ export default function MatchManagement() {
   // ---------- events ----------
 
   const switchEvent = (id: string) => {
-    update((s) => ({ ...s, activeId: id }));
-    setNotice(null);
+    // Keep the save-failure warning when the switch could not be stored.
+    if (update((s) => ({ ...s, activeId: id }))) setNotice(null);
   };
 
   const newEvent = () => {
@@ -196,11 +196,11 @@ export default function MatchManagement() {
 
   const deleteEvent = () => {
     if (store.events.length < 2 || !window.confirm(t("mm.confirmDeleteEvent", { name: eventName(event) }))) return;
-    update((s) => {
+    const saved = update((s) => {
       const events = s.events.filter((e) => e.id !== event.id);
       return { ...s, events, activeId: events[0].id };
     });
-    setNotice(null);
+    if (saved) setNotice(null);
   };
 
   const saveSettings = (settings: EventSettings) => {
