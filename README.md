@@ -167,7 +167,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 - [ ] Opening event registration. **In progress**: `/pendaftaran` MVP lists tournaments whose announced registration deadline has not passed, with fee, categories and a link to the organizer's public registration channel (ID/EN); no in-site sign-up, payment or "registration opens on" date yet
 - [ ] Registration handling
 - [ ] Payment handling
-- [ ] Live scoring per court. **In progress**: referee scoreboard per court at `/meja/[court]/skor` (ID/EN), linked from each court card on `/meja`; points, games and serve rotation run in local page state only, so nothing is saved or synced yet (sync tracked in #35)
+- [ ] Live scoring per court. **In progress**: referee scoreboard per court at `/meja/[court]/skor` (ID/EN), linked from each court card on `/meja`; points, games and serve rotation run in the browser. The score is saved in this browser only (localStorage) and mirrored to a read-only spectator view at `/meja/[court]/penonton` in the same browser (BroadcastChannel / storage events); sync across devices is not done (tracked in #35)
 - [ ] Live video per court. **In progress**: optional `youtube_live` / `youtube_videos` per tournament, a "Live / Video" tab on the detail page and a `/live` page, using privacy-friendly click-to-load YouTube embeds (ID/EN); per-court streams and in-site streaming are not done
 - [ ] Automatic multi-table (court) allocation
 - [ ] Draw management
