@@ -861,3 +861,16 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mm-target{margin:0;font-size:14px;color:#e6e8ee}
 .mm-target strong{color:#fdba74}
 .mm-field input.mm-readonly{color:#fdba74;border-style:dashed;cursor:default}
+
+
+/* settings: players of the selected division, and next-step flow buttons */
+.mm-dvplayers{border-color:#2a3550}
+.mm-dvplayers-stats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.mm-dvplayers-stats span{padding:2px 10px;border-radius:999px;background:#1f2a44;color:#e6e8ee;font-size:13px}
+.mm-dvplayers-list{margin:0}
+.mm-flow{margin-top:14px;padding-top:12px;border-top:1px solid #1f2a44}
+.mm-flow-label{margin:0 0 8px;font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#fdba74}
+.mm-flow-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mm-flow-btns-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mm-flow-btns-3 .mm-btn:first-child{grid-column:1 / -1}
+.mm-flow .mm-btn{min-height:44px;padding:0 10px;font-size:15px}

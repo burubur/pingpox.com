@@ -246,6 +246,13 @@ export default function MatchManagement() {
     done(saved, t("mm.settingsSaved"));
   };
 
+  /** Switches tab while keeping the active division, and scrolls back to the tab bar. */
+  const goTab = (next: Tab) => {
+    setTab(next);
+    document.getElementById("mm-tab-" + next)?.scrollIntoView({ block: "nearest", inline: "center" });
+    window.scrollTo({ top: 0 });
+  };
+
   // ---------- divisions ----------
 
   const selectDivision = (id: string) => {
@@ -471,6 +478,7 @@ export default function MatchManagement() {
               onRemove={removeEntry}
               onLoadExample={loadExample}
               onClear={clearParticipants}
+              onGo={goTab}
             />
           ) : null}
           {tab === "settings" ? (
@@ -485,6 +493,8 @@ export default function MatchManagement() {
               onRules={setRules}
               onRename={renameDivision}
               onRemoveDivision={removeDivision}
+              playersById={playersById}
+              onGo={goTab}
               divisionTaken={(name) =>
                 event.divisions.some((d) => d.id !== division.id && norm(d.name || t("mm.defaultDivision")) === norm(name || t("mm.defaultDivision")))
               }
@@ -548,6 +558,7 @@ function PlayersTab({
   onRemove,
   onLoadExample,
   onClear,
+  onGo,
 }: {
   store: Store;
   division: Division;
@@ -558,6 +569,7 @@ function PlayersTab({
   onRemove: (id: string) => void;
   onLoadExample: () => void;
   onClear: () => void;
+  onGo: (tab: Tab) => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
@@ -702,6 +714,17 @@ function PlayersTab({
             })}
           </ol>
         )}
+        <div className="mm-flow" data-flow="players">
+          <p className="mm-flow-label">{t("mm.flow.next")}</p>
+          <div className="mm-flow-btns">
+            <button type="button" className="mm-btn mm-btn-primary" onClick={() => onGo("seeds")}>
+              {t("mm.flow.toSeeds")} →
+            </button>
+            <button type="button" className="mm-btn mm-btn-outline" onClick={() => onGo("draw")}>
+              {t("mm.flow.toDraw")} →
+            </button>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -795,6 +818,70 @@ function DivisionBar({
   );
 }
 
+// ---------- division player list in settings ----------
+
+function DivisionPlayers({
+  division,
+  divisionLabel,
+  playersById,
+  onGo,
+}: {
+  division: Division;
+  divisionLabel: string;
+  playersById: Map<string, Player>;
+  onGo: (tab: Tab) => void;
+}) {
+  const { t } = useI18n();
+  const seeds = division.entries.filter((x) => x.seed !== null).length;
+  return (
+    <div className="mm-card mm-dvplayers" data-players-for={division.id}>
+      <div className="mm-card-head">
+        <h2 className="mm-h">
+          {t("mm.flow.listTitle", { division: divisionLabel })} <span className="mm-count">{division.entries.length}</span>
+        </h2>
+      </div>
+      <p className="mm-dvplayers-stats">
+        <span>{t("mm.sum.players", { n: division.entries.length })}</span>
+        <span>{t("mm.sum.seeds", { n: seeds })}</span>
+      </p>
+      {division.entries.length === 0 ? (
+        <p className="mm-empty">{t("mm.flow.listEmpty", { division: divisionLabel })}</p>
+      ) : (
+        <ol className="mm-list mm-dvplayers-list">
+          {division.entries.map((x, i) => {
+            const pl = playersById.get(x.playerId);
+            if (!pl) return null;
+            return (
+              <li key={x.playerId} className="mm-row">
+                <span className="mm-no">{i + 1}</span>
+                <div className="mm-row-main">
+                  <strong>
+                    {pl.name} <SeedBadge seed={x.seed} /> <ExampleTag show={pl.example} />
+                  </strong>
+                  <PlayerMeta p={pl} />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div className="mm-flow" data-flow="settings">
+        <div className="mm-flow-btns mm-flow-btns-3">
+          <button type="button" className="mm-btn mm-btn-primary" onClick={() => onGo("players")}>
+            + {t("mm.flow.manage")}
+          </button>
+          <button type="button" className="mm-btn mm-btn-outline" onClick={() => onGo("seeds")}>
+            {t("mm.flow.seeding")} →
+          </button>
+          <button type="button" className="mm-btn mm-btn-outline" onClick={() => onGo("draw")}>
+            {t("mm.tab.draw")} →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- settings tab ----------
 
 function SettingsTab({
@@ -808,6 +895,8 @@ function SettingsTab({
   onRename,
   onRemoveDivision,
   divisionTaken,
+  playersById,
+  onGo,
 }: {
   event: ManagedEvent;
   division: Division;
@@ -819,6 +908,8 @@ function SettingsTab({
   onRename: (name: string) => void;
   onRemoveDivision: () => void;
   divisionTaken: (name: string) => boolean;
+  playersById: Map<string, Player>;
+  onGo: (tab: Tab) => void;
 }) {
   const { t } = useI18n();
   const [s, setS] = useState<EventSettings>(event.settings);
@@ -919,6 +1010,8 @@ function SettingsTab({
         </div>
         <p className="mm-drawn">{t("mm.dv.rulesSaved")}</p>
       </div>
+
+      <DivisionPlayers division={division} divisionLabel={divisionLabel} playersById={playersById} onGo={onGo} />
 
       <form
         className="mm-card"
@@ -1050,11 +1143,12 @@ function SeedsTab({
           <ol className="mm-list">{rest.map((x, i) => row(x, i, false))}</ol>
         </div>
       ) : null}
-      {division.entries.length >= 2 ? (
+      <div className="mm-flow" data-flow="seeds">
+        <p className="mm-flow-label">{t("mm.flow.next")}</p>
         <button type="button" className="mm-btn mm-btn-primary mm-block" onClick={onNext}>
-          {t("mm.toDraw")} ›
+          {t("mm.flow.toDraw")} →
         </button>
-      ) : null}
+      </div>
     </>
   );
 }
