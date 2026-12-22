@@ -874,3 +874,18 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mm-flow-btns-3{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mm-flow-btns-3 .mm-btn:first-child{grid-column:1 / -1}
 .mm-flow .mm-btn{min-height:44px;padding:0 10px;font-size:15px}
+
+
+/* Kelola Pemain: Excel / CSV import */
+.mm-import-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.mm-import-btns{display:grid;gap:8px}
+.mm-import-cols{margin-top:8px}
+.mm-import-toggle{display:inline-block;margin-top:6px;padding:6px 0}
+.mm-import-paste{display:grid;gap:8px;margin-top:6px}
+.mm-import-paste textarea{width:100%;min-height:110px;padding:10px 12px;border:1px solid #2a3550;border-radius:10px;background:#0b1220;color:#e6e8ee;font:inherit;font-size:14px;resize:vertical}
+.mm-import-result{margin-top:12px;padding:12px;border:1px solid #2a3550;border-radius:12px;background:#0b1220}
+.mm-import-failed{border-color:#fca5a5}
+.mm-import-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0;list-style:none}
+.mm-import-stats li{padding:3px 10px;border-radius:999px;background:#1f2a44;color:#e6e8ee;font-size:13px}
+.mm-import-stats strong{color:#fdba74}
+.mm-import-skipped{margin:6px 0 0;padding-left:18px;color:#fca5a5;font-size:13px}

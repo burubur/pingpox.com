@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LANG_STORAGE_KEY, type MessageKey } from "@/lib/i18n";
+import {
+  IMPORT_MAX_ROWS,
+  downloadTemplate,
+  parseDelimited,
+  readImportFile,
+  tableToRows,
+  type ImportRow,
+} from "@/lib/player-import";
 import {
   DEFAULT_SETTINGS,
   EXAMPLE_DIVISIONS,
@@ -45,6 +53,9 @@ type Notice = { text: string; tone: "ok" | "warn" } | null;
 export default function MatchManagement() {
   const { t, lang } = useI18n();
   const [store, setStore] = useState<Store | null>(null);
+  // Latest store, also updated right away on each change, so async work (file import) never saves a stale copy.
+  const storeRef = useRef<Store | null>(null);
+  storeRef.current = store;
   const [tab, setTab] = useState<Tab>("players");
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -67,9 +78,11 @@ export default function MatchManagement() {
 
   /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
   const update = (fn: (s: Store) => Store): boolean => {
-    if (!store) return false;
-    const next = fn(store);
+    const current = storeRef.current;
+    if (!current) return false;
+    const next = fn(current);
     const ok = saveStore(next);
+    storeRef.current = next;
     setStore(next);
     if (!ok) setNotice({ text: t("mm.saveFailed"), tone: "warn" });
     return ok;
@@ -251,6 +264,80 @@ export default function MatchManagement() {
     setTab(next);
     document.getElementById("mm-tab-" + next)?.scrollIntoView({ block: "nearest", inline: "center" });
     window.scrollTo({ top: 0 });
+  };
+
+
+  // ---------- Excel / CSV import ----------
+
+  /**
+   * Adds imported rows to the active event. A row goes to the division named in its Divisi column
+   * (created when new), or to the active division when that column is empty.
+   */
+  const importRows = (rows: ImportRow[], tooManyRows: boolean): ImportReport => {
+    const report: ImportReport = { added: 0, duplicates: 0, skipped: [], created: [], byDivision: [], saved: true, tooManyRows };
+    if (!store || rows.length === 0) return report;
+    const defaultLabel = t("mm.defaultDivision");
+    const labelOf = (d: Division) => norm(d.name.trim() || defaultLabel);
+    const valid: { row: ImportRow; age: number; division: string }[] = [];
+    for (const row of rows) {
+      const name = row.name.trim();
+      if (!name) {
+        report.skipped.push({ row: row.row, reason: t("mm.imp.errName") });
+        continue;
+      }
+      const ageText = row.age.trim().replace(/\s*(th|thn|tahun|yo|y)$/i, "");
+      const age = Number(ageText.replace(",", "."));
+      if (!ageText || !Number.isInteger(age) || age < 4 || age > 99) {
+        report.skipped.push({ row: row.row, reason: t("mm.imp.errAge", { name }) });
+        continue;
+      }
+      valid.push({ row: { ...row, name }, age, division: row.division.trim().replace(/\s+/g, " ").slice(0, 40) });
+    }
+    if (valid.length === 0) return report;
+
+    const counts = new Map<string, { name: string; n: number }>();
+    const saved = update((s) => {
+      const ev = s.events.find((e) => e.id === s.activeId);
+      if (!ev) return s;
+      let players = [...s.players];
+      let divisions = ev.divisions.map((d) => ({ ...d, entries: [...d.entries] }));
+      const activeId = activeDivision(ev).id;
+      const touched = new Set<string>();
+      for (const v of valid) {
+        let target = v.division ? divisions.find((d) => labelOf(d) === norm(v.division)) : divisions.find((d) => d.id === activeId);
+        if (!target && v.division) {
+          target = newDivision(v.division);
+          divisions = [...divisions, target];
+          report.created.push(target.name);
+        }
+        if (!target) target = divisions[0];
+        const targetId = target.id;
+        const form = { name: v.row.name, region: v.row.region.trim(), ptm: v.row.ptm.trim() };
+        let player = findSamePlayer(players, form);
+        if (!player) {
+          player = { id: newId("p"), name: form.name, region: form.region, age: v.age, ptm: form.ptm };
+          players = [...players, player];
+        }
+        const playerId = player.id;
+        const current = divisions.find((d) => d.id === targetId) as Division;
+        if (current.entries.some((x) => x.playerId === playerId)) {
+          report.duplicates++;
+          continue;
+        }
+        divisions = divisions.map((d) =>
+          d.id === targetId ? { ...d, entries: [...d.entries, { playerId, category: d.name, seed: null }], draw: null } : d,
+        );
+        touched.add(targetId);
+        report.added++;
+        const c = counts.get(targetId) ?? { name: current.name.trim() || defaultLabel, n: 0 };
+        counts.set(targetId, { ...c, n: c.n + 1 });
+      }
+      report.byDivision = Array.from(counts.values());
+      if (touched.size === 0 && report.created.length === 0) return s;
+      return patchEvent({ ...s, players }, ev.id, (e) => scheduleEventDraws({ ...e, divisions }));
+    });
+    report.saved = saved;
+    return report;
   };
 
   // ---------- divisions ----------
@@ -479,6 +566,8 @@ export default function MatchManagement() {
               onLoadExample={loadExample}
               onClear={clearParticipants}
               onGo={goTab}
+              onImport={importRows}
+              lang={lang}
             />
           ) : null}
           {tab === "settings" ? (
@@ -559,6 +648,8 @@ function PlayersTab({
   onLoadExample,
   onClear,
   onGo,
+  onImport,
+  lang,
 }: {
   store: Store;
   division: Division;
@@ -570,6 +661,8 @@ function PlayersTab({
   onLoadExample: () => void;
   onClear: () => void;
   onGo: (tab: Tab) => void;
+  onImport: (rows: ImportRow[], tooManyRows: boolean) => ImportReport;
+  lang: string;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
@@ -652,6 +745,8 @@ function PlayersTab({
         </button>
       </form>
 
+      <ImportCard divisionLabel={divisionLabel} onImport={onImport} lang={lang} />
+
       <div className="mm-card">
         <h2 className="mm-h">{t("mm.pickTitle")}</h2>
         <p className="mm-hint">{t("mm.pickHint")}</p>
@@ -727,6 +822,171 @@ function PlayersTab({
         </div>
       </div>
     </>
+  );
+}
+
+type ImportReport = {
+  added: number;
+  duplicates: number;
+  skipped: { row: number; reason: string }[];
+  created: string[];
+  byDivision: { name: string; n: number }[];
+  saved: boolean;
+  tooManyRows: boolean;
+};
+
+// ---------- Excel / CSV import card ----------
+
+function ImportCard({
+  divisionLabel,
+  onImport,
+  lang,
+}: {
+  divisionLabel: string;
+  onImport: (rows: ImportRow[], tooManyRows: boolean) => ImportReport;
+  lang: string;
+}) {
+  const { t } = useI18n();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [report, setReport] = useState<(ImportReport & { source: string }) | null>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [paste, setPaste] = useState("");
+
+  const run = (table: unknown[][], source: string) => {
+    const parsed = tableToRows(table);
+    if (parsed.rows.length === 0) {
+      setReport(null);
+      setError(t("mm.imp.errEmpty"));
+      return;
+    }
+    setError("");
+    setReport({ ...onImport(parsed.rows, parsed.tooManyRows), source });
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    const res = await readImportFile(file);
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!res.ok) {
+      setReport(null);
+      setError(res.reason === "tooLarge" ? t("mm.imp.errTooLarge") : res.reason === "unsupported" ? t("mm.imp.errType") : t("mm.imp.errRead", { file: file.name }));
+      return;
+    }
+    run(res.table, file.name);
+  };
+
+  const onPaste = () => {
+    if (!paste.trim()) {
+      setReport(null);
+      setError(t("mm.imp.errEmpty"));
+      return;
+    }
+    run(parseDelimited(paste), t("mm.imp.pasteSource"));
+  };
+
+  const onTemplate = async () => {
+    setError("");
+    try {
+      const headers = [t("mm.f.name"), t("mm.f.region"), t("mm.f.age"), t("mm.f.ptm"), t("mm.imp.colDivision")];
+      const examples: (string | number)[][] =
+        lang === "en"
+          ? [
+              ["Andi Pratama", "Bandung City", 24, "Garuda TT Club", "Executive Class"],
+              ["Budi Santoso", "Surabaya City", 27, "East Star TT Club", "Open"],
+              ["Citra Lestari", "Semarang City", 14, "Semarang Eagle TT Club", "U-15"],
+            ]
+          : [
+              ["Andi Pratama", "Kota Bandung", 24, "PTM Garuda Bandung", "Kelas Executive"],
+              ["Budi Santoso", "Kota Surabaya", 27, "PTM Bintang Timur", "Umum"],
+              ["Citra Lestari", "Kota Semarang", 14, "PTM Rajawali Semarang", "U-15"],
+            ];
+      await downloadTemplate(headers, examples, lang === "en" ? "player-import-template.xlsx" : "template-impor-pemain.xlsx");
+    } catch {
+      setError(t("mm.imp.errTemplate"));
+    }
+  };
+
+  return (
+    <div className="mm-card mm-import" data-import="card">
+      <h2 className="mm-h">{t("mm.imp.title")}</h2>
+      <p className="mm-hint">{t("mm.imp.hint", { division: divisionLabel })}</p>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+        className="mm-import-file"
+        aria-label={t("mm.imp.pick")}
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <div className="mm-import-btns">
+        <button type="button" className="mm-btn mm-btn-primary mm-block" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? t("mm.imp.reading") : t("mm.imp.pick")}
+        </button>
+        <button type="button" className="mm-btn mm-btn-outline mm-block" onClick={onTemplate}>
+          ↓ {t("mm.imp.template")}
+        </button>
+      </div>
+      <p className="mm-hint mm-import-cols">{t("mm.imp.columns")}</p>
+
+      <button type="button" className="mm-link mm-import-toggle" aria-expanded={pasteOpen} onClick={() => setPasteOpen((v) => !v)}>
+        {pasteOpen ? "▾" : "▸"} {t("mm.imp.pasteToggle")}
+      </button>
+      {pasteOpen ? (
+        <div className="mm-import-paste">
+          <label className="mm-field">
+            <span className="sr">{t("mm.imp.pasteToggle")}</span>
+            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} placeholder={t("mm.imp.pastePh")} />
+          </label>
+          <button type="button" className="mm-btn mm-btn-outline mm-block" onClick={onPaste}>
+            {t("mm.imp.pasteRun")}
+          </button>
+        </div>
+      ) : null}
+
+      {error ? (
+        <p className="mm-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {report ? (
+        <div className={`mm-import-result${report.saved ? "" : " mm-import-failed"}`} role="status" data-import="result">
+          <h3 className="mm-sub">
+            {t("mm.imp.resultTitle")} · {report.source}
+          </h3>
+          {!report.saved ? <p className="mm-error">{t("mm.imp.notSaved")}</p> : null}
+          <ul className="mm-import-stats">
+            <li>
+              <strong>{report.added}</strong> {t("mm.imp.added")}
+            </li>
+            <li>
+              <strong>{report.duplicates}</strong> {t("mm.imp.duplicates")}
+            </li>
+            <li>
+              <strong>{report.skipped.length}</strong> {t("mm.imp.skipped")}
+            </li>
+          </ul>
+          {report.byDivision.length > 0 ? (
+            <p className="mm-hint">{report.byDivision.map((d) => `${d.name}: +${d.n}`).join(" · ")}</p>
+          ) : null}
+          {report.created.length > 0 ? <p className="mm-hint">{t("mm.imp.created", { list: report.created.join(", ") })}</p> : null}
+          {report.tooManyRows ? <p className="mm-error">{t("mm.imp.tooManyRows", { n: IMPORT_MAX_ROWS })}</p> : null}
+          {report.skipped.length > 0 ? (
+            <ul className="mm-import-skipped">
+              {report.skipped.slice(0, 20).map((x) => (
+                <li key={x.row}>{t("mm.imp.row", { n: x.row, reason: x.reason })}</li>
+              ))}
+              {report.skipped.length > 20 ? <li>{t("mm.imp.moreSkipped", { n: report.skipped.length - 20 })}</li> : null}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
