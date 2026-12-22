@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import type { MessageKey } from "@/lib/i18n";
+import { LANG_STORAGE_KEY, type MessageKey } from "@/lib/i18n";
 import {
   DEFAULT_SETTINGS,
+  EXAMPLE_DIVISIONS,
   EXAMPLE_PLAYERS,
-  EXAMPLE_SEEDS,
   MAX_TABLES,
+  activeDivision,
   emptyStore,
   findSamePlayer,
   loadStore,
@@ -15,11 +16,14 @@ import {
   norm,
   runDraw,
   saveStore,
+  type Division,
+  type DivisionRules,
   type Entry,
   type EventSettings,
   type ManagedEvent,
   type Player,
   type Store,
+  newDivision,
 } from "@/lib/match-mgmt";
 import { useI18n } from "./I18nProvider";
 
@@ -45,7 +49,19 @@ export default function MatchManagement() {
 
   // Load after mount so the server-rendered HTML and the first client render match.
   useEffect(() => {
-    setStore(loadStore() ?? emptyStore());
+    const loaded = loadStore();
+    if (loaded) {
+      setStore(loaded);
+      return;
+    }
+    // Name the first division in the page language.
+    let lang = "id";
+    try {
+      lang = window.localStorage.getItem(LANG_STORAGE_KEY) ?? "id";
+    } catch {
+      lang = "id";
+    }
+    setStore(emptyStore(lang === "en" ? "Main Division" : "Divisi Utama"));
   }, []);
 
   /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
@@ -63,9 +79,10 @@ export default function MatchManagement() {
   };
 
   const event = store?.events.find((e) => e.id === store.activeId) ?? store?.events[0];
+  const division = event ? activeDivision(event) : undefined;
   const playersById = useMemo(() => new Map((store?.players ?? []).map((p) => [p.id, p])), [store]);
 
-  if (!store || !event) {
+  if (!store || !event || !division) {
     return (
       <main className="mm">
         <div className="wrap mm-body">
@@ -82,20 +99,27 @@ export default function MatchManagement() {
     events: s.events.map((e) => (e.id === id ? fn(e) : e)),
   });
 
+  /** Changes one division of the active event. */
+  const patchDivision = (s: Store, divisionId: string, fn: (d: Division) => Division): Store =>
+    patchEvent(s, event.id, (e) => ({ ...e, divisions: e.divisions.map((d) => (d.id === divisionId ? fn(d) : d)) }));
+
+  const divisionName = (d: Division) => d.name.trim() || t("mm.defaultDivision");
+  const totalEntries = event.divisions.reduce((n, d) => n + d.entries.length, 0);
+
   // ---------- participants ----------
 
-  const addEntry = (s: Store, playerId: string, category: string): Store =>
-    patchEvent(s, event.id, (e) =>
-      e.entries.some((x) => x.playerId === playerId)
-        ? e
-        : { ...e, entries: [...e.entries, { playerId, category, seed: null }], draw: null },
+  const addEntry = (s: Store, playerId: string): Store =>
+    patchDivision(s, division.id, (d) =>
+      d.entries.some((x) => x.playerId === playerId)
+        ? d
+        : { ...d, entries: [...d.entries, { playerId, category: d.name, seed: null }], draw: null },
     );
 
-  /** Returns true when the player was added to the event. */
-  const registerNew = (form: { name: string; region: string; age: number; ptm: string; category: string }): boolean => {
+  /** Returns true when the player was added to the active division. */
+  const registerNew = (form: { name: string; region: string; age: number; ptm: string }): boolean => {
     const existing = findSamePlayer(store.players, form);
-    if (existing && event.entries.some((x) => x.playerId === existing.id)) {
-      setNotice({ text: t("mm.alreadyInEvent", { name: existing.name }), tone: "warn" });
+    if (existing && division.entries.some((x) => x.playerId === existing.id)) {
+      setNotice({ text: t("mm.alreadyInDivision", { name: existing.name, division: divisionName(division) }), tone: "warn" });
       return false;
     }
     const player: Player = existing ?? {
@@ -107,23 +131,28 @@ export default function MatchManagement() {
     };
     const saved = update((s) => {
       const withPlayer = existing ? s : { ...s, players: [...s.players, player] };
-      return addEntry(withPlayer, player.id, form.category.trim() || event.settings.division);
+      return addEntry(withPlayer, player.id);
     });
-    done(saved, existing ? t("mm.addedExisting", { name: player.name }) : t("mm.registered", { name: player.name }));
+    done(
+      saved,
+      existing
+        ? t("mm.addedExisting", { name: player.name, division: divisionName(division) })
+        : t("mm.registered", { name: player.name, division: divisionName(division) }),
+    );
     return true;
   };
 
   const addFromDirectory = (playerId: string) => {
     const p = playersById.get(playerId);
-    const saved = update((s) => addEntry(s, playerId, event.settings.division));
-    if (p) done(saved, t("mm.addedFromDirectory", { name: p.name }));
+    const saved = update((s) => addEntry(s, playerId));
+    if (p) done(saved, t("mm.addedFromDirectory", { name: p.name, division: divisionName(division) }));
   };
 
   const removeEntry = (playerId: string) => {
     update((s) =>
-      patchEvent(s, event.id, (e) => ({
-        ...e,
-        entries: renumber(e.entries.filter((x) => x.playerId !== playerId)),
+      patchDivision(s, division.id, (d) => ({
+        ...d,
+        entries: renumber(d.entries.filter((x) => x.playerId !== playerId)),
         draw: null,
       })),
     );
@@ -143,28 +172,22 @@ export default function MatchManagement() {
           ids.push(p.id);
         }
       }
-      const division = event.settings.division.trim() || t("mm.exampleDivision");
-      const entries: Entry[] = ids.map((playerId, i) => ({
-        playerId,
-        category: division,
-        seed: i < EXAMPLE_SEEDS ? i + 1 : null,
+      const divisions: Division[] = EXAMPLE_DIVISIONS.map((ex) => ({
+        ...newDivision(ex.name, ex.rules),
+        entries: ex.players.map((idx, i) => ({ playerId: ids[idx], category: ex.name, seed: i < ex.seeds ? i + 1 : null })),
       }));
-      const settings: EventSettings = {
-        ...event.settings,
-        name: event.settings.name.trim() || t("mm.exampleEvent"),
-        division,
-      };
+      const settings: EventSettings = { ...event.settings, name: event.settings.name.trim() || t("mm.exampleEvent") };
       return {
-        ...patchEvent(s, event.id, (e) => ({ ...e, settings, entries, draw: null, example: true })),
+        ...patchEvent(s, event.id, (e) => ({ ...e, settings, divisions, activeDivisionId: divisions[0].id, example: true })),
         players,
       };
     });
-    done(saved, t("mm.exampleLoaded", { n: EXAMPLE_PLAYERS.length }));
+    done(saved, t("mm.exampleLoadedDivisions", { n: EXAMPLE_PLAYERS.length, d: EXAMPLE_DIVISIONS.length }));
   };
 
   const clearParticipants = () => {
-    if (!window.confirm(t("mm.confirmClear"))) return;
-    const saved = update((s) => patchEvent(s, event.id, (e) => ({ ...e, entries: [], draw: null, example: false })));
+    if (!window.confirm(t("mm.confirmClearDivision", { division: divisionName(division) }))) return;
+    const saved = update((s) => patchDivision(s, division.id, (d) => ({ ...d, entries: [], draw: null })));
     done(saved, t("mm.cleared"));
   };
 
@@ -176,18 +199,22 @@ export default function MatchManagement() {
   };
 
   const newEvent = () => {
-    const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, entries: [], draw: null };
+    const dv = newDivision(t("mm.defaultDivision"));
+    const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, divisions: [dv], activeDivisionId: dv.id };
     const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
     setTab("settings");
     done(saved, t("mm.eventCreated"));
   };
 
   const duplicateEvent = () => {
+    // Copy every division with its rules; participants and draws start empty.
+    const divisions: Division[] = event.divisions.map((d) => newDivision(d.name, d.rules));
+    const activeIdx = Math.max(0, event.divisions.findIndex((d) => d.id === division.id));
     const ev: ManagedEvent = {
       id: newId("ev"),
       settings: { ...event.settings, name: t("mm.copyName", { name: eventName(event) }) },
-      entries: [],
-      draw: null,
+      divisions,
+      activeDivisionId: divisions[activeIdx].id,
     };
     const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
     setTab("settings");
@@ -206,23 +233,85 @@ export default function MatchManagement() {
   const saveSettings = (settings: EventSettings) => {
     const saved = update((s) =>
       patchEvent(s, event.id, (e) => {
+        // Schedule changes affect the generated times and tables of every division's draw.
         const drawAffected =
-          e.settings.format !== settings.format ||
-          e.settings.poolSize !== settings.poolSize ||
-          e.settings.tables !== settings.tables ||
-          e.settings.startTime !== settings.startTime ||
-          e.settings.endTime !== settings.endTime;
-        return { ...e, settings, draw: drawAffected ? null : e.draw };
+          e.settings.tables !== settings.tables || e.settings.startTime !== settings.startTime || e.settings.endTime !== settings.endTime;
+        return { ...e, settings, divisions: drawAffected ? e.divisions.map((d) => ({ ...d, draw: null })) : e.divisions };
       }),
     );
     done(saved, t("mm.settingsSaved"));
+  };
+
+  // ---------- divisions ----------
+
+  const selectDivision = (id: string) => {
+    if (id === division.id) return;
+    if (update((s) => patchEvent(s, event.id, (e) => ({ ...e, activeDivisionId: id })))) setNotice(null);
+  };
+
+  /** Adds a division by name. Returns an error key text, or null on success. */
+  const addDivision = (raw: string): boolean => {
+    const name = raw.trim().replace(/\s+/g, " ");
+    if (!name) {
+      setNotice({ text: t("mm.dv.errEmpty"), tone: "warn" });
+      return false;
+    }
+    if (event.divisions.some((d) => norm(d.name || t("mm.defaultDivision")) === norm(name))) {
+      setNotice({ text: t("mm.dv.errDuplicate", { name }), tone: "warn" });
+      return false;
+    }
+    // A single unnamed division (fresh event or migrated event without a division name) takes the typed name.
+    // A single untouched default division (unnamed, or still carrying the default name, with no participants)
+    // takes the typed name instead of leaving an empty extra division behind.
+    const only = event.divisions[0];
+    const defaultNames = [norm(t("mm.defaultDivision")), "divisi utama", "main division"];
+    const unnamedOnly =
+      event.divisions.length === 1 && only.entries.length === 0 && (!only.name.trim() || defaultNames.includes(norm(only.name)));
+    const saved = update((s) =>
+      patchEvent(s, event.id, (e) => {
+        if (unnamedOnly) {
+          const d = { ...e.divisions[0], name };
+          return { ...e, divisions: [d], activeDivisionId: d.id };
+        }
+        const d = newDivision(name, activeDivision(e).rules);
+        return { ...e, divisions: [...e.divisions, d], activeDivisionId: d.id };
+      }),
+    );
+    done(saved, t("mm.dv.added", { name }));
+    return true;
+  };
+
+  const renameDivision = (name: string) => {
+    update((s) => patchDivision(s, division.id, (d) => ({ ...d, name })));
+  };
+
+  const setRules = (patch: Partial<DivisionRules>) => {
+    update((s) =>
+      patchDivision(s, division.id, (d) => {
+        const rules = { ...d.rules, ...patch };
+        const drawAffected = rules.format !== d.rules.format || rules.poolSize !== d.rules.poolSize;
+        return { ...d, rules, draw: drawAffected ? null : d.draw };
+      }),
+    );
+  };
+
+  const removeDivision = () => {
+    if (event.divisions.length < 2) return;
+    if (!window.confirm(t("mm.dv.confirmRemove", { name: divisionName(division), n: division.entries.length }))) return;
+    const saved = update((s) =>
+      patchEvent(s, event.id, (e) => {
+        const divisions = e.divisions.filter((d) => d.id !== division.id);
+        return { ...e, divisions, activeDivisionId: divisions[0].id };
+      }),
+    );
+    done(saved, t("mm.dv.removed", { name: divisionName(division) }));
   };
 
   // ---------- seeding ----------
 
   const toggleSeed = (playerId: string) => {
     update((s) =>
-      patchEvent(s, event.id, (e) => {
+      patchDivision(s, division.id, (e) => {
         const target = e.entries.find((x) => x.playerId === playerId);
         if (!target) return e;
         if (target.seed !== null) {
@@ -236,7 +325,7 @@ export default function MatchManagement() {
 
   const moveSeed = (playerId: string, dir: -1 | 1) => {
     update((s) =>
-      patchEvent(s, event.id, (e) => {
+      patchDivision(s, division.id, (e) => {
         const seeds = e.entries.filter((x) => x.seed !== null).sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0));
         const i = seeds.findIndex((x) => x.playerId === playerId);
         const j = i + dir;
@@ -253,23 +342,23 @@ export default function MatchManagement() {
   };
 
   const clearSeeds = () => {
-    update((s) => patchEvent(s, event.id, (e) => ({ ...e, entries: e.entries.map((x) => ({ ...x, seed: null })), draw: null })));
+    update((s) => patchDivision(s, division.id, (e) => ({ ...e, entries: e.entries.map((x) => ({ ...x, seed: null })), draw: null })));
   };
 
   // ---------- draw ----------
 
   const doDraw = () => {
-    const draw = runDraw(event, store.players);
+    const draw = runDraw(event, division, store.players);
     if (!draw) {
       setNotice({ text: t("mm.needTwo"), tone: "warn" });
       return;
     }
-    const saved = update((s) => patchEvent(s, event.id, (e) => ({ ...e, draw })));
-    done(saved, event.draw ? t("mm.redrawn") : t("mm.drawn"));
+    const saved = update((s) => patchDivision(s, division.id, (d) => ({ ...d, draw })));
+    done(saved, division.draw ? t("mm.redrawn") : t("mm.drawn"));
   };
 
-  const seedOf = (playerId: string) => event.entries.find((x) => x.playerId === playerId)?.seed ?? null;
-  const seedCount = event.entries.filter((x) => x.seed !== null).length;
+  const seedOf = (playerId: string) => division.entries.find((x) => x.playerId === playerId)?.seed ?? null;
+  const seedCount = division.entries.filter((x) => x.seed !== null).length;
 
   return (
     <main className="mm">
@@ -288,7 +377,7 @@ export default function MatchManagement() {
                 {store.events.map((e) => (
                   <option key={e.id} value={e.id}>
                     {eventName(e)}
-                    {e.settings.division ? ` · ${e.settings.division}` : ""}
+                    {e.divisions.length > 1 ? ` · ${t("mm.dv.count", { n: e.divisions.length })}` : e.divisions[0].name ? ` · ${e.divisions[0].name}` : ""}
                   </option>
                 ))}
               </select>
@@ -308,13 +397,16 @@ export default function MatchManagement() {
             </div>
           </div>
           <p className="mm-summary">
-            <span>{event.settings.format === "pool" ? t("mm.format.pool") : t("mm.format.knockout")}</span>
-            {event.settings.format === "pool" ? <span>{t("mm.sum.pool", { size: event.settings.poolSize, adv: event.settings.advance })}</span> : null}
+            <span>{t("mm.dv.count", { n: event.divisions.length })}</span>
+            <span>
+              {divisionName(division)}: {division.rules.format === "pool" ? t("mm.format.pool") : t("mm.format.knockout")}
+            </span>
+            {division.rules.format === "pool" ? <span>{t("mm.sum.pool", { size: division.rules.poolSize, adv: division.rules.advance })}</span> : null}
             <span>{t("mm.sum.tables", { n: event.settings.tables })}</span>
             <span>
               {event.settings.startTime}–{event.settings.endTime}
             </span>
-            <span>{t("mm.sum.players", { n: event.entries.length })}</span>
+            <span>{t("mm.sum.players", { n: totalEntries })}</span>
             <span>{t("mm.sum.seeds", { n: seedCount })}</span>
           </p>
         </div>
@@ -334,7 +426,7 @@ export default function MatchManagement() {
               onClick={() => setTab(x.id)}
             >
               {t(x.label)}
-              {x.id === "players" ? <small>{event.entries.length}</small> : null}
+              {x.id === "players" ? <small>{totalEntries}</small> : null}
               {x.id === "directory" ? <small>{store.players.length}</small> : null}
             </button>
           ))}
@@ -348,11 +440,23 @@ export default function MatchManagement() {
           </p>
         ) : null}
 
+        {tab !== "directory" ? (
+          <DivisionBar
+            event={event}
+            division={division}
+            divisionName={divisionName}
+            onSelect={selectDivision}
+            onAdd={addDivision}
+            editable={tab === "settings"}
+          />
+        ) : null}
+
         <section role="tabpanel" id={`mm-panel-${tab}`} aria-labelledby={`mm-tab-${tab}`} className="mm-panel">
           {tab === "players" ? (
             <PlayersTab
               store={store}
-              event={event}
+              division={division}
+              divisionLabel={divisionName(division)}
               playersById={playersById}
               onRegister={registerNew}
               onAddFromDirectory={addFromDirectory}
@@ -361,11 +465,27 @@ export default function MatchManagement() {
               onClear={clearParticipants}
             />
           ) : null}
-          {tab === "settings" ? <SettingsTab key={event.id} event={event} onSave={saveSettings} onDuplicate={duplicateEvent} /> : null}
-          {tab === "seeds" ? (
-            <SeedsTab event={event} playersById={playersById} onToggle={toggleSeed} onMove={moveSeed} onClear={clearSeeds} onNext={() => setTab("draw")} />
+          {tab === "settings" ? (
+            <SettingsTab
+              key={event.id}
+              event={event}
+              division={division}
+              divisionLabel={divisionName(division)}
+              canRemove={event.divisions.length > 1}
+              onSave={saveSettings}
+              onDuplicate={duplicateEvent}
+              onRules={setRules}
+              onRename={renameDivision}
+              onRemoveDivision={removeDivision}
+              divisionTaken={(name) =>
+                event.divisions.some((d) => d.id !== division.id && norm(d.name || t("mm.defaultDivision")) === norm(name || t("mm.defaultDivision")))
+              }
+            />
           ) : null}
-          {tab === "draw" ? <DrawTab event={event} playersById={playersById} seedOf={seedOf} onDraw={doDraw} lang={lang} /> : null}
+          {tab === "seeds" ? (
+            <SeedsTab division={division} playersById={playersById} onToggle={toggleSeed} onMove={moveSeed} onClear={clearSeeds} onNext={() => setTab("draw")} />
+          ) : null}
+          {tab === "draw" ? <DrawTab division={division} divisionLabel={divisionName(division)} playersById={playersById} seedOf={seedOf} onDraw={doDraw} lang={lang} /> : null}
           {tab === "directory" ? <DirectoryTab store={store} event={event} onAdd={addFromDirectory} /> : null}
         </section>
 
@@ -412,7 +532,8 @@ function PlayerMeta({ p }: { p: Player }) {
 
 function PlayersTab({
   store,
-  event,
+  division,
+  divisionLabel,
   playersById,
   onRegister,
   onAddFromDirectory,
@@ -421,9 +542,10 @@ function PlayersTab({
   onClear,
 }: {
   store: Store;
-  event: ManagedEvent;
+  division: Division;
+  divisionLabel: string;
   playersById: Map<string, Player>;
-  onRegister: (f: { name: string; region: string; age: number; ptm: string; category: string }) => boolean;
+  onRegister: (f: { name: string; region: string; age: number; ptm: string }) => boolean;
   onAddFromDirectory: (id: string) => void;
   onRemove: (id: string) => void;
   onLoadExample: () => void;
@@ -434,11 +556,10 @@ function PlayersTab({
   const [region, setRegion] = useState("");
   const [age, setAge] = useState("");
   const [ptm, setPtm] = useState("");
-  const [category, setCategory] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
 
-  const inEvent = new Set(event.entries.map((x) => x.playerId));
+  const inEvent = new Set(division.entries.map((x) => x.playerId));
   const q = norm(query);
   const matches = q
     ? store.players.filter((p) => norm(p.name).includes(q) || norm(p.ptm).includes(q) || norm(p.region).includes(q))
@@ -457,7 +578,7 @@ function PlayersTab({
     }
     setError("");
     // Keep the typed values when the registration was rejected (for example, already in the event).
-    if (!onRegister({ name, region, age: ageNum, ptm, category })) return;
+    if (!onRegister({ name, region, age: ageNum, ptm })) return;
     setName("");
     setAge("");
   };
@@ -468,7 +589,7 @@ function PlayersTab({
         <button type="button" className="mm-btn mm-btn-primary" onClick={onLoadExample}>
           {t("mm.loadExample")}
         </button>
-        <button type="button" className="mm-btn mm-btn-outline" onClick={onClear} disabled={event.entries.length === 0}>
+        <button type="button" className="mm-btn mm-btn-outline" onClick={onClear} disabled={division.entries.length === 0}>
           {t("mm.clearParticipants")}
         </button>
       </div>
@@ -476,6 +597,9 @@ function PlayersTab({
       <form className="mm-card" onSubmit={submit} noValidate>
         <h2 className="mm-h">{t("mm.formTitle")}</h2>
         <p className="mm-hint">{t("mm.formHint")}</p>
+        <p className="mm-target">
+          {t("mm.dv.registerInto")} <strong>{divisionLabel}</strong>
+        </p>
         <div className="mm-form">
           <label className="mm-field mm-span2">
             <span>{t("mm.f.name")}</span>
@@ -495,13 +619,7 @@ function PlayersTab({
           </label>
           <label className="mm-field">
             <span>{t("mm.f.category")}</span>
-            <input
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              autoComplete="off"
-              maxLength={60}
-              placeholder={event.settings.division || t("mm.f.categoryPh")}
-            />
+            <input value={divisionLabel} readOnly aria-readonly="true" className="mm-readonly" tabIndex={-1} />
           </label>
         </div>
         {error ? (
@@ -550,13 +668,13 @@ function PlayersTab({
 
       <div className="mm-card">
         <h2 className="mm-h">
-          {t("mm.eventListTitle")} <span className="mm-count">{event.entries.length}</span>
+          {t("mm.divisionListTitle", { division: divisionLabel })} <span className="mm-count">{division.entries.length}</span>
         </h2>
-        {event.entries.length === 0 ? (
-          <p className="mm-empty">{t("mm.eventEmpty")}</p>
+        {division.entries.length === 0 ? (
+          <p className="mm-empty">{t("mm.divisionEmpty")}</p>
         ) : (
           <ol className="mm-list">
-            {event.entries.map((x, i) => {
+            {division.entries.map((x, i) => {
               const p = playersById.get(x.playerId);
               if (!p) return null;
               return (
@@ -567,7 +685,6 @@ function PlayersTab({
                       {p.name} <SeedBadge seed={x.seed} /> <ExampleTag show={p.example} />
                     </strong>
                     <PlayerMeta p={p} />
-                    {x.category ? <span className="mm-cat">{x.category}</span> : null}
                   </div>
                   <button type="button" className="mm-x" onClick={() => onRemove(x.playerId)} aria-label={t("mm.removeAria", { name: p.name })}>
                     ✕
@@ -582,53 +699,198 @@ function PlayersTab({
   );
 }
 
+// ---------- division chips ----------
+
+function DivisionBar({
+  event,
+  division,
+  divisionName,
+  onSelect,
+  onAdd,
+  editable,
+}: {
+  event: ManagedEvent;
+  division: Division;
+  divisionName: (d: Division) => string;
+  onSelect: (id: string) => void;
+  onAdd: (name: string) => boolean;
+  /** Settings tab: shows the add field. */
+  editable: boolean;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState("");
+  const submit = () => {
+    if (onAdd(draft)) setDraft("");
+  };
+  const summary = (d: Division) =>
+    d.rules.format === "knockout" ? t("mm.dv.badgeKo") : t("mm.dv.badgePool", { size: d.rules.poolSize, adv: d.rules.advance });
+  return (
+    <div className="mm-dvbar">
+      <div className="mm-dvbar-head">
+        <span className="mm-dvbar-title">{t("mm.dv.title")}</span>
+        <span className="mm-dvbar-active">
+          {t("mm.dv.active")}: <strong>{divisionName(division)}</strong>
+        </span>
+      </div>
+      <div className="mm-dvchips" role="group" aria-label={t("mm.dv.title")}>
+        {event.divisions.map((d) => {
+          const on = d.id === division.id;
+          return (
+            <button
+              key={d.id}
+              type="button"
+              className={`mm-dvchip${on ? " on" : ""}`}
+              aria-pressed={on}
+              onClick={() => onSelect(d.id)}
+              data-division={d.id}
+            >
+              <span className="mm-dvchip-name">{divisionName(d)}</span>
+              <span className="mm-dvchip-meta">
+                {summary(d)} · {t("mm.dv.players", { n: d.entries.length })}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {editable ? (
+        <form
+          className="mm-dvadd"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <label className="mm-field">
+            <span className="sr">{t("mm.dv.addLabel")}</span>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder={t("mm.dv.addPh")}
+              autoComplete="off"
+              maxLength={40}
+              enterKeyHint="done"
+            />
+          </label>
+          <button type="submit" className="mm-btn mm-btn-primary">
+            + {t("mm.dv.add")}
+          </button>
+        </form>
+      ) : null}
+      {editable ? <p className="mm-hint">{t("mm.dv.addHint")}</p> : null}
+    </div>
+  );
+}
+
 // ---------- settings tab ----------
 
-function SettingsTab({ event, onSave, onDuplicate }: { event: ManagedEvent; onSave: (s: EventSettings) => void; onDuplicate: () => void }) {
+function SettingsTab({
+  event,
+  division,
+  divisionLabel,
+  canRemove,
+  onSave,
+  onDuplicate,
+  onRules,
+  onRename,
+  onRemoveDivision,
+  divisionTaken,
+}: {
+  event: ManagedEvent;
+  division: Division;
+  divisionLabel: string;
+  canRemove: boolean;
+  onSave: (s: EventSettings) => void;
+  onDuplicate: () => void;
+  onRules: (patch: Partial<DivisionRules>) => void;
+  onRename: (name: string) => void;
+  onRemoveDivision: () => void;
+  divisionTaken: (name: string) => boolean;
+}) {
   const { t } = useI18n();
   const [s, setS] = useState<EventSettings>(event.settings);
   const set = <K extends keyof EventSettings>(k: K, v: EventSettings[K]) => setS((prev) => ({ ...prev, [k]: v }));
   const dirty = JSON.stringify(s) !== JSON.stringify(event.settings);
+  const [nameDraft, setNameDraft] = useState(division.name);
+  const [nameError, setNameError] = useState("");
+  // Follow the selected division when the chip changes.
+  useEffect(() => {
+    setNameDraft(division.name);
+    setNameError("");
+  }, [division.id, division.name]);
+  const r = division.rules;
+
+  const commitName = () => {
+    const name = nameDraft.trim().replace(/\s+/g, " ");
+    if (divisionTaken(name)) {
+      setNameError(t("mm.dv.errDuplicate", { name }));
+      return;
+    }
+    setNameError("");
+    if (name !== division.name) onRename(name);
+  };
 
   return (
     <>
-      <form
-        className="mm-card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave({ ...s, name: s.name.trim(), division: s.division.trim() });
-        }}
-      >
-        <h2 className="mm-h">{t("mm.settingsTitle")}</h2>
-        <p className="mm-hint">{t("mm.settingsHint")}</p>
+      <div className="mm-card mm-dvrules" data-rules-for={division.id}>
+        <div className="mm-card-head">
+          <h2 className="mm-h">
+            {t("mm.dv.rulesTitle")} · {divisionLabel}
+          </h2>
+          {canRemove ? (
+            <button type="button" className="mm-link mm-link-danger" onClick={onRemoveDivision}>
+              {t("mm.dv.remove")}
+            </button>
+          ) : null}
+        </div>
+        <p className="mm-hint">{t("mm.dv.rulesHint")}</p>
         <div className="mm-form">
           <label className="mm-field mm-span2">
-            <span>{t("mm.s.name")}</span>
-            <input value={s.name} onChange={(e) => set("name", e.target.value)} maxLength={80} />
+            <span>{t("mm.dv.name")}</span>
+            <input
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitName();
+                }
+              }}
+              placeholder={t("mm.defaultDivision")}
+              maxLength={40}
+              autoComplete="off"
+            />
           </label>
-          <label className="mm-field mm-span2">
-            <span>{t("mm.s.division")}</span>
-            <input value={s.division} onChange={(e) => set("division", e.target.value)} maxLength={60} placeholder={t("mm.f.categoryPh")} />
-          </label>
+          {nameError ? (
+            <p className="mm-error mm-span2" role="alert">
+              {nameError}
+            </p>
+          ) : null}
 
           <fieldset className="mm-field mm-span2 mm-choice">
             <legend>{t("mm.s.format")}</legend>
             <div className="mm-seg">
               {(["pool", "knockout"] as const).map((f) => (
-                <button key={f} type="button" aria-pressed={s.format === f} className={s.format === f ? "on" : undefined} onClick={() => set("format", f)}>
+                <button key={f} type="button" aria-pressed={r.format === f} className={r.format === f ? "on" : undefined} onClick={() => onRules({ format: f })}>
                   {f === "pool" ? t("mm.format.pool") : t("mm.format.knockout")}
                 </button>
               ))}
             </div>
           </fieldset>
 
-          {s.format === "pool" ? (
+          {r.format === "pool" ? (
             <>
               <fieldset className="mm-field mm-choice">
                 <legend>{t("mm.s.poolSize")}</legend>
                 <div className="mm-seg">
                   {([3, 4, 5] as const).map((n) => (
-                    <button key={n} type="button" aria-pressed={s.poolSize === n} className={s.poolSize === n ? "on" : undefined} onClick={() => set("poolSize", n)}>
+                    <button key={n} type="button" aria-pressed={r.poolSize === n} className={r.poolSize === n ? "on" : undefined} onClick={() => onRules({ poolSize: n })}>
                       {n}
                     </button>
                   ))}
@@ -638,7 +900,7 @@ function SettingsTab({ event, onSave, onDuplicate }: { event: ManagedEvent; onSa
                 <legend>{t("mm.s.advance")}</legend>
                 <div className="mm-seg">
                   {([1, 2] as const).map((n) => (
-                    <button key={n} type="button" aria-pressed={s.advance === n} className={s.advance === n ? "on" : undefined} onClick={() => set("advance", n)}>
+                    <button key={n} type="button" aria-pressed={r.advance === n} className={r.advance === n ? "on" : undefined} onClick={() => onRules({ advance: n })}>
                       {n}
                     </button>
                   ))}
@@ -646,7 +908,24 @@ function SettingsTab({ event, onSave, onDuplicate }: { event: ManagedEvent; onSa
               </fieldset>
             </>
           ) : null}
+        </div>
+        <p className="mm-drawn">{t("mm.dv.rulesSaved")}</p>
+      </div>
 
+      <form
+        className="mm-card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({ ...s, name: s.name.trim() });
+        }}
+      >
+        <h2 className="mm-h">{t("mm.settingsTitle")}</h2>
+        <p className="mm-hint">{t("mm.settingsHint")}</p>
+        <div className="mm-form">
+          <label className="mm-field mm-span2">
+            <span>{t("mm.s.name")}</span>
+            <input value={s.name} onChange={(e) => set("name", e.target.value)} maxLength={80} />
+          </label>
           <label className="mm-field">
             <span>{t("mm.s.start")}</span>
             <input type="time" value={s.startTime} onChange={(e) => set("startTime", e.target.value)} />
@@ -685,14 +964,14 @@ function SettingsTab({ event, onSave, onDuplicate }: { event: ManagedEvent; onSa
 // ---------- seeding tab ----------
 
 function SeedsTab({
-  event,
+  division,
   playersById,
   onToggle,
   onMove,
   onClear,
   onNext,
 }: {
-  event: ManagedEvent;
+  division: Division;
   playersById: Map<string, Player>;
   onToggle: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
@@ -700,8 +979,8 @@ function SeedsTab({
   onNext: () => void;
 }) {
   const { t } = useI18n();
-  const seeds = event.entries.filter((x) => x.seed !== null).sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0));
-  const rest = event.entries.filter((x) => x.seed === null);
+  const seeds = division.entries.filter((x) => x.seed !== null).sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0));
+  const rest = division.entries.filter((x) => x.seed === null);
 
   const row = (x: Entry, i: number, seeded: boolean) => {
     const p = playersById.get(x.playerId);
@@ -747,11 +1026,11 @@ function SeedsTab({
             </button>
           ) : null}
         </div>
-        <p className="mm-hint">{event.settings.format === "pool" ? t("mm.seedsHintPool") : t("mm.seedsHintKo")}</p>
-        {event.entries.length === 0 ? <p className="mm-empty">{t("mm.eventEmpty")}</p> : null}
+        <p className="mm-hint">{division.rules.format === "pool" ? t("mm.seedsHintPool") : t("mm.seedsHintKo")}</p>
+        {division.entries.length === 0 ? <p className="mm-empty">{t("mm.divisionEmpty")}</p> : null}
         {seeds.length > 0 ? (
           <ol className="mm-list">{seeds.map((x, i) => row(x, i, true))}</ol>
-        ) : event.entries.length > 0 ? (
+        ) : division.entries.length > 0 ? (
           <p className="mm-empty">{t("mm.noSeeds")}</p>
         ) : null}
       </div>
@@ -763,7 +1042,7 @@ function SeedsTab({
           <ol className="mm-list">{rest.map((x, i) => row(x, i, false))}</ol>
         </div>
       ) : null}
-      {event.entries.length >= 2 ? (
+      {division.entries.length >= 2 ? (
         <button type="button" className="mm-btn mm-btn-primary mm-block" onClick={onNext}>
           {t("mm.toDraw")} ›
         </button>
@@ -786,26 +1065,28 @@ function ScoreLink({ table }: { table: number | null }) {
 }
 
 function DrawTab({
-  event,
+  division,
+  divisionLabel,
   playersById,
   seedOf,
   onDraw,
   lang,
 }: {
-  event: ManagedEvent;
+  division: Division;
+  divisionLabel: string;
   playersById: Map<string, Player>;
   seedOf: (id: string) => number | null;
   onDraw: () => void;
   lang: "id" | "en";
 }) {
   const { t } = useI18n();
-  const draw = event.draw;
+  const draw = division.draw;
   const name = (id: string | null) => (id === null ? "" : playersById.get(id)?.name ?? "?");
-  const enough = event.entries.length >= 2;
+  const enough = division.entries.length >= 2;
   const drawnAt = draw ? new Date(draw.at).toLocaleTimeString(lang === "en" ? "en-GB" : "id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
 
   // A short pool cannot send more players on than it has opponents: at most size - 1 advance.
-  const advanceIn = (pool: { players: string[] }) => Math.min(event.settings.advance, Math.max(0, pool.players.length - 1));
+  const advanceIn = (pool: { players: string[] }) => Math.min(division.rules.advance, Math.max(0, pool.players.length - 1));
 
   const playerLine = (id: string, i: number, advance: number) => {
     const p = playersById.get(id);
@@ -831,10 +1112,12 @@ function DrawTab({
   return (
     <>
       <div className="mm-card mm-drawbar">
-        <h2 className="mm-h">{t("mm.drawTitle")}</h2>
+        <h2 className="mm-h">
+          {t("mm.drawTitle")} · {divisionLabel}
+        </h2>
         <p className="mm-hint">
-          {event.settings.format === "pool"
-            ? t("mm.drawHintPool", { size: event.settings.poolSize, adv: event.settings.advance })
+          {division.rules.format === "pool"
+            ? t("mm.drawHintPool", { size: division.rules.poolSize, adv: division.rules.advance })
             : t("mm.drawHintKo")}
         </p>
         <button type="button" className="mm-btn mm-btn-primary mm-block mm-drawbtn" onClick={onDraw} disabled={!enough}>
@@ -843,7 +1126,7 @@ function DrawTab({
         {!enough ? <p className="mm-empty">{t("mm.needTwo")}</p> : null}
         {draw ? (
           <p className="mm-drawn">
-            {t("mm.drawnAt", { time: drawnAt })} · {t("mm.sum.players", { n: event.entries.length })}
+            {t("mm.drawnAt", { time: drawnAt })} · {t("mm.sum.players", { n: division.entries.length })}
             {draw.kind === "pool" ? ` · ${t("mm.poolCount", { n: draw.pools.length })}` : ` · ${t("mm.bracketSize", { n: draw.size })}`}
           </p>
         ) : null}
@@ -946,8 +1229,9 @@ function DirectoryTab({ store, event, onAdd }: { store: Store; event: ManagedEve
   const list = (q ? store.players.filter((p) => norm(p.name).includes(q) || norm(p.ptm).includes(q) || norm(p.region).includes(q)) : store.players)
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name, "id"));
-  const inEvent = new Set(event.entries.map((x) => x.playerId));
-  const eventsOf = (id: string) => store.events.filter((e) => e.entries.some((x) => x.playerId === id));
+  const division = activeDivision(event);
+  const inEvent = new Set(division.entries.map((x) => x.playerId));
+  const eventsOf = (id: string) => store.events.filter((e) => e.divisions.some((d) => d.entries.some((x) => x.playerId === id)));
   const ptms = new Set(store.players.map((p) => norm(p.ptm)).filter(Boolean)).size;
   const regions = new Set(store.players.map((p) => norm(p.region)).filter(Boolean)).size;
 
