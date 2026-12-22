@@ -21,15 +21,28 @@ export type Entry = {
 
 export type Format = "pool" | "knockout";
 
-export type EventSettings = {
-  name: string;
-  division: string;
+/** Rules of one division / class. Divisions in the same event can differ. */
+export type DivisionRules = {
   format: Format;
   poolSize: 3 | 4 | 5;
   advance: 1 | 2;
+};
+
+/** Event-wide settings: name, schedule window and tables. */
+export type EventSettings = {
+  name: string;
   startTime: string;
   endTime: string;
   tables: number;
+};
+
+/** One division / class of an event, with its own rules, participants, seeds and draw. */
+export type Division = {
+  id: string;
+  name: string;
+  rules: DivisionRules;
+  entries: Entry[];
+  draw: Draw | null;
 };
 
 export type PoolMatch = { round: number; a: string; b: string; table: number; time: string };
@@ -45,8 +58,8 @@ export type Draw =
 export type ManagedEvent = {
   id: string;
   settings: EventSettings;
-  entries: Entry[];
-  draw: Draw | null;
+  divisions: Division[];
+  activeDivisionId: string;
   example?: boolean;
 };
 
@@ -60,23 +73,36 @@ export type Store = {
 export const STORAGE_KEY = "pingpox:kelola:v1";
 export const MAX_TABLES = 12;
 
+export const DEFAULT_RULES: DivisionRules = { format: "pool", poolSize: 4, advance: 2 };
+
 export const DEFAULT_SETTINGS: EventSettings = {
   name: "",
-  division: "",
-  format: "pool",
-  poolSize: 4,
-  advance: 2,
   startTime: "09:00",
   endTime: "17:00",
   tables: 4,
 };
 
+export function newDivision(name: string, rules: DivisionRules = DEFAULT_RULES): Division {
+  return { id: newId("dv"), name, rules: { ...rules }, entries: [], draw: null };
+}
+
+/** The active division of an event (falls back to the first one). */
+export function activeDivision(e: ManagedEvent): Division {
+  return e.divisions.find((d) => d.id === e.activeDivisionId) ?? e.divisions[0];
+}
+
+/** Settings the draw functions read: event schedule plus the division's rules. */
+export function drawSettings(e: ManagedEvent, d: Division): EventSettings & DivisionRules {
+  return { ...e.settings, ...d.rules };
+}
+
 export function newId(prefix: string): string {
   return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
 }
 
-export function emptyStore(): Store {
-  const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, entries: [], draw: null };
+export function emptyStore(defaultDivisionName = ""): Store {
+  const dv = newDivision(defaultDivisionName);
+  const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, divisions: [dv], activeDivisionId: dv.id };
   return { version: 1, players: [], events: [ev], activeId: ev.id };
 }
 
@@ -87,17 +113,22 @@ function isObj(v: unknown): v is Record<string, unknown> {
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
-function parseSettings(v: unknown): EventSettings {
+function parseRules(v: unknown): DivisionRules {
   const s = isObj(v) ? v : {};
   const poolSize = num(s.poolSize, 4);
   const advance = num(s.advance, 2);
-  const tables = Math.round(num(s.tables, 4));
   return {
-    name: str(s.name),
-    division: str(s.division),
     format: s.format === "knockout" ? "knockout" : "pool",
     poolSize: poolSize === 3 || poolSize === 5 ? poolSize : 4,
     advance: advance === 1 ? 1 : 2,
+  };
+}
+
+function parseSettings(v: unknown): EventSettings {
+  const s = isObj(v) ? v : {};
+  const tables = Math.round(num(s.tables, 4));
+  return {
+    name: str(s.name),
     startTime: /^\d{2}:\d{2}$/.test(str(s.startTime)) ? str(s.startTime) : "09:00",
     endTime: /^\d{2}:\d{2}$/.test(str(s.endTime)) ? str(s.endTime) : "17:00",
     tables: Math.min(MAX_TABLES, Math.max(1, tables)),
@@ -152,13 +183,50 @@ export function parseStore(raw: string | null): Store | null {
   const ids = new Set(players.map((p) => p.id));
   const events: ManagedEvent[] = v.events.filter(isObj).flatMap((e) => {
     if (typeof e.id !== "string") return [];
-    const entries: Entry[] = Array.isArray(e.entries)
-      ? e.entries
-          .filter((x): x is Record<string, unknown> => isObj(x) && typeof x.playerId === "string" && ids.has(x.playerId))
-          .map((x) => ({ playerId: x.playerId as string, category: str(x.category), seed: typeof x.seed === "number" && x.seed >= 1 ? x.seed : null }))
-      : [];
-    const inEvent = new Set(entries.map((x) => x.playerId));
-    return [{ id: e.id, settings: parseSettings(e.settings), entries, draw: parseDraw(e.draw, inEvent), ...(e.example === true ? { example: true } : {}) }];
+    const parseEntries = (raw: unknown): Entry[] =>
+      Array.isArray(raw)
+        ? raw
+            .filter((x): x is Record<string, unknown> => isObj(x) && typeof x.playerId === "string" && ids.has(x.playerId))
+            .map((x) => ({ playerId: x.playerId as string, category: str(x.category), seed: typeof x.seed === "number" && x.seed >= 1 ? x.seed : null }))
+        : [];
+    let divisions: Division[];
+    if (Array.isArray(e.divisions)) {
+      divisions = e.divisions.filter(isObj).map((d) => {
+        const entries = parseEntries(d.entries);
+        return {
+          id: typeof d.id === "string" ? d.id : newId("dv"),
+          name: str(d.name),
+          rules: parseRules(d.rules),
+          entries,
+          draw: parseDraw(d.draw, new Set(entries.map((x) => x.playerId))),
+        };
+      });
+      // Drop duplicate division ids.
+      const seen = new Set<string>();
+      divisions = divisions.filter((d) => (seen.has(d.id) ? false : (seen.add(d.id), true)));
+    } else {
+      // PR #45 format: one division per event, stored as settings.division, with event-level entries and draw.
+      const legacy = isObj(e.settings) ? e.settings : {};
+      const entries = parseEntries(e.entries);
+      divisions = [
+        {
+          id: newId("dv"),
+          name: str(legacy.division),
+          rules: parseRules(legacy),
+          entries,
+          draw: parseDraw(e.draw, new Set(entries.map((x) => x.playerId))),
+        },
+      ];
+    }
+    if (divisions.length === 0) divisions = [newDivision("")];
+    if (Array.isArray(e.divisions)) {
+      // Draws saved before divisions shared the schedule are placed one division after another.
+      const scheduled = scheduleEventDraws({ id: e.id, settings: parseSettings(e.settings), divisions, activeDivisionId: divisions[0].id });
+      divisions = scheduled.divisions;
+    }
+    const activeDivisionId =
+      typeof e.activeDivisionId === "string" && divisions.some((d) => d.id === e.activeDivisionId) ? e.activeDivisionId : divisions[0].id;
+    return [{ id: e.id, settings: parseSettings(e.settings), divisions, activeDivisionId, ...(e.example === true ? { example: true } : {}) }];
   });
   if (events.length === 0) return null;
   const activeId = typeof v.activeId === "string" && events.some((e) => e.id === v.activeId) ? v.activeId : events[0].id;
@@ -211,6 +279,16 @@ export const EXAMPLE_PLAYERS: Omit<Player, "id">[] = [
 ];
 
 export const EXAMPLE_SEEDS = 4;
+
+/**
+ * Example multi-division tournament: example player indexes (into EXAMPLE_PLAYERS) per division.
+ * Players may enter more than one division, as in real tournaments.
+ */
+export const EXAMPLE_DIVISIONS: { name: string; rules: DivisionRules; players: number[]; seeds: number }[] = [
+  { name: "Kelas Executive", rules: { format: "pool", poolSize: 4, advance: 2 }, players: [0, 1, 2, 4, 5, 7, 9, 10], seeds: 2 },
+  { name: "Umum", rules: { format: "pool", poolSize: 4, advance: 1 }, players: [1, 3, 5, 6, 8, 9, 11, 12, 14, 15], seeds: 2 },
+  { name: "U-15", rules: { format: "pool", poolSize: 3, advance: 2 }, players: [3, 6, 11, 13, 14, 0, 8], seeds: 2 },
+];
 
 // ---------- draw ----------
 
@@ -303,7 +381,7 @@ export function roundRobin(ids: string[]): { round: number; a: string; b: string
  * then the fewest players. A repair pass then swaps unseeded players between pools while that
  * reduces same-PTM pairs.
  */
-export function drawPools(players: DrawPlayer[], s: EventSettings, rng: Rng = Math.random): Extract<Draw, { kind: "pool" }> {
+export function drawPools(players: DrawPlayer[], s: EventSettings & DivisionRules, rng: Rng = Math.random): Extract<Draw, { kind: "pool" }> {
   const n = players.length;
   const count = Math.max(1, Math.ceil(n / s.poolSize));
   const pools: string[][] = Array.from({ length: count }, () => []);
@@ -425,7 +503,7 @@ export function bracketOrder(size: number): number[] {
  * Knockout draw. Bracket size is the next power of two; byes go to the top seed positions.
  * Seeded players take seed positions 1..k; unseeded players fill the rest at random.
  */
-export function drawKnockout(players: DrawPlayer[], s: EventSettings, rng: Rng = Math.random): Extract<Draw, { kind: "knockout" }> {
+export function drawKnockout(players: DrawPlayer[], s: EventSettings & DivisionRules, rng: Rng = Math.random): Extract<Draw, { kind: "knockout" }> {
   const n = players.length;
   let size = 2;
   while (size < n) size *= 2;
@@ -449,9 +527,66 @@ export function drawKnockout(players: DrawPlayer[], s: EventSettings, rng: Rng =
   return { kind: "knockout", at: Date.now(), size, rounds: Math.log2(size), matches };
 }
 
-export function runDraw(ev: ManagedEvent, players: Player[], rng: Rng = Math.random): Draw | null {
+type ScheduledMatch = { a: string | null; b: string | null; table: number | null; time: string };
+
+/**
+ * Gives each match of a draw its wave and position inside that wave, following the same
+ * placement the draw functions use (pool rounds start on a new wave; the knockout first round
+ * is packed in bracket order). Works on draws that were saved earlier, too.
+ */
+function drawSlots(draw: Draw, tables: number): { m: ScheduledMatch; wave: number; pos: number }[] {
+  if (draw.kind === "knockout") {
+    const played = draw.matches.filter((m): m is BracketMatch & { a: string; b: string } => m.a !== null && m.b !== null && m.table !== null);
+    return played.map((m, i) => ({ m, wave: Math.floor(i / tables), pos: i % tables }));
+  }
+  const out: { m: ScheduledMatch; wave: number; pos: number }[] = [];
+  const maxRound = Math.max(0, ...draw.pools.flatMap((p) => p.matches.map((m) => m.round)));
+  let wave = 0;
+  for (let r = 1; r <= maxRound; r++) {
+    const round: PoolMatch[] = [];
+    draw.pools.forEach((p) => p.matches.filter((m) => m.round === r).forEach((m) => round.push(m)));
+    round.forEach((m, i) => out.push({ m, wave: wave + Math.floor(i / tables), pos: i % tables }));
+    if (round.length > 0) wave += Math.ceil(round.length / tables);
+  }
+  return out;
+}
+
+/**
+ * Schedules every division's draw of one event on the shared tables and time window.
+ * Divisions play one after another, in division order, so no table and no player
+ * (a player can enter several divisions) is booked twice at the same time.
+ * Called after a draw is made or cleared; a single drawn division keeps its own schedule.
+ */
+export function scheduleEventDraws(ev: ManagedEvent): ManagedEvent {
+  const drawn = ev.divisions.filter((d) => d.draw !== null);
+  // With no draw there is nothing to place. A single remaining draw is spread over the full
+  // event window again, because it may have been packed next to draws that were cleared.
+  if (drawn.length === 0) return ev;
+  const tables = Math.max(1, ev.settings.tables);
+  const planned = drawn.map((d) => {
+    const draw = structuredClone(d.draw) as Draw;
+    return { id: d.id, draw, slots: drawSlots(draw, tables) };
+  });
+  const wavesOf = (slots: { wave: number }[]) => Math.max(0, ...slots.map((x) => x.wave + 1));
+  const total = planned.reduce((n, p) => n + wavesOf(p.slots), 0);
+  const times = waveTimes(total, ev.settings.startTime, ev.settings.endTime);
+  let offset = 0;
+  const byId = new Map<string, Draw>();
+  for (const p of planned) {
+    p.slots.forEach((x) => {
+      x.m.table = x.pos + 1;
+      x.m.time = times[offset + x.wave] ?? "";
+    });
+    byId.set(p.id, p.draw);
+    offset += wavesOf(p.slots);
+  }
+  return { ...ev, divisions: ev.divisions.map((d) => (byId.has(d.id) ? { ...d, draw: byId.get(d.id) ?? d.draw } : d)) };
+}
+
+export function runDraw(ev: ManagedEvent, division: Division, players: Player[], rng: Rng = Math.random): Draw | null {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const list: DrawPlayer[] = ev.entries.map((e) => ({ id: e.playerId, seed: e.seed, ptm: byId.get(e.playerId)?.ptm ?? "" }));
+  const list: DrawPlayer[] = division.entries.map((e) => ({ id: e.playerId, seed: e.seed, ptm: byId.get(e.playerId)?.ptm ?? "" }));
   if (list.length < 2) return null;
-  return ev.settings.format === "knockout" ? drawKnockout(list, ev.settings, rng) : drawPools(list, ev.settings, rng);
+  const s = drawSettings(ev, division);
+  return division.rules.format === "knockout" ? drawKnockout(list, s, rng) : drawPools(list, s, rng);
 }
