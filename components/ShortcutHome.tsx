@@ -15,6 +15,7 @@ const SHORTCUTS: readonly Shortcut[] = [
   { label: "sc.referee", href: "/meja#meja", icon: "whistle", tone: "teal" },
   { label: "sc.resultsRanking", href: "/hasil", icon: "chart", tone: "red" },
   { label: "sc.liveTable", href: "/meja#live-meja", icon: "match", tone: "orange" },
+  { label: "sc.manage", href: "/kelola", icon: "draw", tone: "orange" },
 ];
 
 /** Shortcut-menu home: compact hero, 3x2 shortcuts, and the next tournament from tournaments.json. */
