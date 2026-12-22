@@ -247,16 +247,18 @@ function fmtMinutes(m: number): string {
 }
 
 /**
- * Time for each match of the whole schedule: every wave of `tables` parallel matches starts at the
- * next slot inside the event window. Empty strings when the window is not valid.
+ * Start time of each wave inside the event window. Waves are spread evenly from `start`, and the
+ * last wave starts before `end`. When the window is too short for 15-minute slots, shorter slots
+ * (down to 5 minutes) are used. Empty strings when the window is not valid.
  */
-function scheduleTimes(count: number, tables: number, start: string, end: string): string[] {
+function waveTimes(waves: number, start: string, end: string): string[] {
   const s = toMinutes(start);
   const e = toMinutes(end);
-  if (s === null || e === null || e <= s) return Array(count).fill("");
-  const waves = Math.max(1, Math.ceil(count / tables));
-  const step = Math.max(15, Math.floor((e - s) / waves / 5) * 5);
-  return Array.from({ length: count }, (_, i) => fmtMinutes(s + Math.floor(i / tables) * step));
+  if (s === null || e === null || e <= s) return Array(waves).fill("");
+  const span = e - s;
+  let step = Math.max(15, Math.floor(span / Math.max(1, waves) / 5) * 5);
+  if (waves > 1 && s + (waves - 1) * step >= e) step = Math.max(5, Math.floor(span / waves / 5) * 5);
+  return Array.from({ length: waves }, (_, w) => (s + w * step < e || w === 0 ? fmtMinutes(s + w * step) : ""));
 }
 
 type DrawPlayer = { id: string; seed: number | null; ptm: string };
@@ -389,13 +391,19 @@ export function drawPools(players: DrawPlayer[], s: EventSettings, rng: Rng = Ma
   const perPool = result.map((p) => roundRobin(p.players));
   const maxRound = Math.max(0, ...perPool.map((m) => m.reduce((x, y) => Math.max(x, y.round), 0)));
   const tables = Math.max(1, s.tables);
-  const slot: { pool: number; round: number; a: string; b: string }[] = [];
+  // Each pool round starts on a new wave, so no player is booked twice at the same time and a
+  // pool never plays its next round before the previous one is finished.
+  const placed: { pool: number; round: number; a: string; b: string; wave: number; table: number }[] = [];
+  let wave = 0;
   for (let r = 1; r <= maxRound; r++) {
-    perPool.forEach((ms, pi) => ms.filter((m) => m.round === r).forEach((m) => slot.push({ pool: pi, round: r, a: m.a, b: m.b })));
+    const roundMatches: { pool: number; a: string; b: string }[] = [];
+    perPool.forEach((ms, pi) => ms.filter((m) => m.round === r).forEach((m) => roundMatches.push({ pool: pi, a: m.a, b: m.b })));
+    roundMatches.forEach((m, i) => placed.push({ ...m, round: r, wave: wave + Math.floor(i / tables), table: (i % tables) + 1 }));
+    if (roundMatches.length > 0) wave += Math.ceil(roundMatches.length / tables);
   }
-  const times = scheduleTimes(slot.length, tables, s.startTime, s.endTime);
-  slot.forEach((m, i) => {
-    result[m.pool].matches.push({ round: m.round, a: m.a, b: m.b, table: (i % tables) + 1, time: times[i] });
+  const times = waveTimes(wave, s.startTime, s.endTime);
+  placed.forEach((m) => {
+    result[m.pool].matches.push({ round: m.round, a: m.a, b: m.b, table: m.table, time: times[m.wave] ?? "" });
   });
 
   return { kind: "pool", at: Date.now(), pools: result, ptmClashes: clashes };
@@ -433,10 +441,10 @@ export function drawKnockout(players: DrawPlayer[], s: EventSettings, rng: Rng =
     matches.push({ no: i / 2 + 1, a: slots[order[i] - 1], b: slots[order[i + 1] - 1], table: null, time: "" });
   }
   const played = matches.filter((m) => m.a !== null && m.b !== null);
-  const times = scheduleTimes(played.length, tables, s.startTime, s.endTime);
+  const times = waveTimes(Math.ceil(played.length / tables), s.startTime, s.endTime);
   played.forEach((m, i) => {
     m.table = (i % tables) + 1;
-    m.time = times[i];
+    m.time = times[Math.floor(i / tables)] ?? "";
   });
   return { kind: "knockout", at: Date.now(), size, rounds: Math.log2(size), matches };
 }

@@ -48,13 +48,18 @@ export default function MatchManagement() {
     setStore(loadStore() ?? emptyStore());
   }, []);
 
-  const update = (fn: (s: Store) => Store) => {
-    setStore((prev) => {
-      if (!prev) return prev;
-      const next = fn(prev);
-      if (!saveStore(next)) setNotice({ text: t("mm.saveFailed"), tone: "warn" });
-      return next;
-    });
+  /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
+  const update = (fn: (s: Store) => Store): boolean => {
+    if (!store) return false;
+    const next = fn(store);
+    const ok = saveStore(next);
+    setStore(next);
+    if (!ok) setNotice({ text: t("mm.saveFailed"), tone: "warn" });
+    return ok;
+  };
+  /** Shows a success notice only when the change was saved. */
+  const done = (saved: boolean, text: string) => {
+    if (saved) setNotice({ text, tone: "ok" });
   };
 
   const event = store?.events.find((e) => e.id === store.activeId) ?? store?.events[0];
@@ -86,11 +91,12 @@ export default function MatchManagement() {
         : { ...e, entries: [...e.entries, { playerId, category, seed: null }], draw: null },
     );
 
-  const registerNew = (form: { name: string; region: string; age: number; ptm: string; category: string }) => {
+  /** Returns true when the player was added to the event. */
+  const registerNew = (form: { name: string; region: string; age: number; ptm: string; category: string }): boolean => {
     const existing = findSamePlayer(store.players, form);
     if (existing && event.entries.some((x) => x.playerId === existing.id)) {
       setNotice({ text: t("mm.alreadyInEvent", { name: existing.name }), tone: "warn" });
-      return;
+      return false;
     }
     const player: Player = existing ?? {
       id: newId("p"),
@@ -99,20 +105,18 @@ export default function MatchManagement() {
       age: form.age,
       ptm: form.ptm.trim(),
     };
-    update((s) => {
+    const saved = update((s) => {
       const withPlayer = existing ? s : { ...s, players: [...s.players, player] };
       return addEntry(withPlayer, player.id, form.category.trim() || event.settings.division);
     });
-    setNotice({
-      text: existing ? t("mm.addedExisting", { name: player.name }) : t("mm.registered", { name: player.name }),
-      tone: "ok",
-    });
+    done(saved, existing ? t("mm.addedExisting", { name: player.name }) : t("mm.registered", { name: player.name }));
+    return true;
   };
 
   const addFromDirectory = (playerId: string) => {
     const p = playersById.get(playerId);
-    update((s) => addEntry(s, playerId, event.settings.division));
-    if (p) setNotice({ text: t("mm.addedFromDirectory", { name: p.name }), tone: "ok" });
+    const saved = update((s) => addEntry(s, playerId, event.settings.division));
+    if (p) done(saved, t("mm.addedFromDirectory", { name: p.name }));
   };
 
   const removeEntry = (playerId: string) => {
@@ -126,7 +130,7 @@ export default function MatchManagement() {
   };
 
   const loadExample = () => {
-    update((s) => {
+    const saved = update((s) => {
       const players = [...s.players];
       const ids: string[] = [];
       for (const ex of EXAMPLE_PLAYERS) {
@@ -155,13 +159,13 @@ export default function MatchManagement() {
         players,
       };
     });
-    setNotice({ text: t("mm.exampleLoaded", { n: EXAMPLE_PLAYERS.length }), tone: "ok" });
+    done(saved, t("mm.exampleLoaded", { n: EXAMPLE_PLAYERS.length }));
   };
 
   const clearParticipants = () => {
     if (!window.confirm(t("mm.confirmClear"))) return;
-    update((s) => patchEvent(s, event.id, (e) => ({ ...e, entries: [], draw: null, example: false })));
-    setNotice({ text: t("mm.cleared"), tone: "ok" });
+    const saved = update((s) => patchEvent(s, event.id, (e) => ({ ...e, entries: [], draw: null, example: false })));
+    done(saved, t("mm.cleared"));
   };
 
   // ---------- events ----------
@@ -173,9 +177,9 @@ export default function MatchManagement() {
 
   const newEvent = () => {
     const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, entries: [], draw: null };
-    update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
+    const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
     setTab("settings");
-    setNotice({ text: t("mm.eventCreated"), tone: "ok" });
+    done(saved, t("mm.eventCreated"));
   };
 
   const duplicateEvent = () => {
@@ -185,9 +189,9 @@ export default function MatchManagement() {
       entries: [],
       draw: null,
     };
-    update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
+    const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
     setTab("settings");
-    setNotice({ text: t("mm.duplicated", { name: eventName(event) }), tone: "ok" });
+    done(saved, t("mm.duplicated", { name: eventName(event) }));
   };
 
   const deleteEvent = () => {
@@ -200,7 +204,7 @@ export default function MatchManagement() {
   };
 
   const saveSettings = (settings: EventSettings) => {
-    update((s) =>
+    const saved = update((s) =>
       patchEvent(s, event.id, (e) => {
         const drawAffected =
           e.settings.format !== settings.format ||
@@ -211,7 +215,7 @@ export default function MatchManagement() {
         return { ...e, settings, draw: drawAffected ? null : e.draw };
       }),
     );
-    setNotice({ text: t("mm.settingsSaved"), tone: "ok" });
+    done(saved, t("mm.settingsSaved"));
   };
 
   // ---------- seeding ----------
@@ -260,8 +264,8 @@ export default function MatchManagement() {
       setNotice({ text: t("mm.needTwo"), tone: "warn" });
       return;
     }
-    update((s) => patchEvent(s, event.id, (e) => ({ ...e, draw })));
-    setNotice({ text: event.draw ? t("mm.redrawn") : t("mm.drawn"), tone: "ok" });
+    const saved = update((s) => patchEvent(s, event.id, (e) => ({ ...e, draw })));
+    done(saved, event.draw ? t("mm.redrawn") : t("mm.drawn"));
   };
 
   const seedOf = (playerId: string) => event.entries.find((x) => x.playerId === playerId)?.seed ?? null;
@@ -419,7 +423,7 @@ function PlayersTab({
   store: Store;
   event: ManagedEvent;
   playersById: Map<string, Player>;
-  onRegister: (f: { name: string; region: string; age: number; ptm: string; category: string }) => void;
+  onRegister: (f: { name: string; region: string; age: number; ptm: string; category: string }) => boolean;
   onAddFromDirectory: (id: string) => void;
   onRemove: (id: string) => void;
   onLoadExample: () => void;
@@ -452,7 +456,8 @@ function PlayersTab({
       return;
     }
     setError("");
-    onRegister({ name, region, age: ageNum, ptm, category });
+    // Keep the typed values when the registration was rejected (for example, already in the event).
+    if (!onRegister({ name, region, age: ageNum, ptm, category })) return;
     setName("");
     setAge("");
   };
@@ -799,6 +804,9 @@ function DrawTab({
   const enough = event.entries.length >= 2;
   const drawnAt = draw ? new Date(draw.at).toLocaleTimeString(lang === "en" ? "en-GB" : "id-ID", { hour: "2-digit", minute: "2-digit" }) : "";
 
+  // A short pool cannot send more players on than it has opponents: at most size - 1 advance.
+  const advanceIn = (pool: { players: string[] }) => Math.min(event.settings.advance, Math.max(0, pool.players.length - 1));
+
   const playerLine = (id: string, i: number, advance: number) => {
     const p = playersById.get(id);
     if (!p) return null;
@@ -850,9 +858,9 @@ function DrawTab({
             <article key={pool.name} className="mm-pool">
               <header className="mm-pool-head">
                 <h3>{t("mm.pool", { name: pool.name })}</h3>
-                <span className="mm-pool-adv">{t("mm.topAdvance", { n: Math.min(event.settings.advance, Math.max(0, pool.players.length - 1)) })}</span>
+                <span className="mm-pool-adv">{t("mm.topAdvance", { n: advanceIn(pool) })}</span>
               </header>
-              <ol className="mm-list mm-plist">{pool.players.map((id, i) => playerLine(id, i, event.settings.advance))}</ol>
+              <ol className="mm-list mm-plist">{pool.players.map((id, i) => playerLine(id, i, advanceIn(pool)))}</ol>
               <h4 className="mm-sub">{t("mm.pairings")}</h4>
               <ul className="mm-matches">
                 {pool.matches.map((m, i) => (
