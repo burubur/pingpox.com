@@ -219,6 +219,11 @@ export function parseStore(raw: string | null): Store | null {
       ];
     }
     if (divisions.length === 0) divisions = [newDivision("")];
+    if (Array.isArray(e.divisions)) {
+      // Draws saved before divisions shared the schedule are placed one division after another.
+      const scheduled = scheduleEventDraws({ id: e.id, settings: parseSettings(e.settings), divisions, activeDivisionId: divisions[0].id });
+      divisions = scheduled.divisions;
+    }
     const activeDivisionId =
       typeof e.activeDivisionId === "string" && divisions.some((d) => d.id === e.activeDivisionId) ? e.activeDivisionId : divisions[0].id;
     return [{ id: e.id, settings: parseSettings(e.settings), divisions, activeDivisionId, ...(e.example === true ? { example: true } : {}) }];
@@ -520,6 +525,60 @@ export function drawKnockout(players: DrawPlayer[], s: EventSettings & DivisionR
     m.time = times[Math.floor(i / tables)] ?? "";
   });
   return { kind: "knockout", at: Date.now(), size, rounds: Math.log2(size), matches };
+}
+
+type ScheduledMatch = { a: string | null; b: string | null; table: number | null; time: string };
+
+/**
+ * Gives each match of a draw its wave and position inside that wave, following the same
+ * placement the draw functions use (pool rounds start on a new wave; the knockout first round
+ * is packed in bracket order). Works on draws that were saved earlier, too.
+ */
+function drawSlots(draw: Draw, tables: number): { m: ScheduledMatch; wave: number; pos: number }[] {
+  if (draw.kind === "knockout") {
+    const played = draw.matches.filter((m): m is BracketMatch & { a: string; b: string } => m.a !== null && m.b !== null && m.table !== null);
+    return played.map((m, i) => ({ m, wave: Math.floor(i / tables), pos: i % tables }));
+  }
+  const out: { m: ScheduledMatch; wave: number; pos: number }[] = [];
+  const maxRound = Math.max(0, ...draw.pools.flatMap((p) => p.matches.map((m) => m.round)));
+  let wave = 0;
+  for (let r = 1; r <= maxRound; r++) {
+    const round: PoolMatch[] = [];
+    draw.pools.forEach((p) => p.matches.filter((m) => m.round === r).forEach((m) => round.push(m)));
+    round.forEach((m, i) => out.push({ m, wave: wave + Math.floor(i / tables), pos: i % tables }));
+    if (round.length > 0) wave += Math.ceil(round.length / tables);
+  }
+  return out;
+}
+
+/**
+ * Schedules every division's draw of one event on the shared tables and time window.
+ * Divisions play one after another, in division order, so no table and no player
+ * (a player can enter several divisions) is booked twice at the same time.
+ * Called after a draw is made or cleared; a single drawn division keeps its own schedule.
+ */
+export function scheduleEventDraws(ev: ManagedEvent): ManagedEvent {
+  const drawn = ev.divisions.filter((d) => d.draw !== null);
+  if (drawn.length < 2) return ev;
+  const tables = Math.max(1, ev.settings.tables);
+  const planned = drawn.map((d) => {
+    const draw = structuredClone(d.draw) as Draw;
+    return { id: d.id, draw, slots: drawSlots(draw, tables) };
+  });
+  const wavesOf = (slots: { wave: number }[]) => Math.max(0, ...slots.map((x) => x.wave + 1));
+  const total = planned.reduce((n, p) => n + wavesOf(p.slots), 0);
+  const times = waveTimes(total, ev.settings.startTime, ev.settings.endTime);
+  let offset = 0;
+  const byId = new Map<string, Draw>();
+  for (const p of planned) {
+    p.slots.forEach((x) => {
+      x.m.table = x.pos + 1;
+      x.m.time = times[offset + x.wave] ?? "";
+    });
+    byId.set(p.id, p.draw);
+    offset += wavesOf(p.slots);
+  }
+  return { ...ev, divisions: ev.divisions.map((d) => (byId.has(d.id) ? { ...d, draw: byId.get(d.id) ?? d.draw } : d)) };
 }
 
 export function runDraw(ev: ManagedEvent, division: Division, players: Player[], rng: Rng = Math.random): Draw | null {

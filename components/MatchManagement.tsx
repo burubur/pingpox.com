@@ -15,6 +15,7 @@ import {
   newId,
   norm,
   runDraw,
+  scheduleEventDraws,
   saveStore,
   type Division,
   type DivisionRules,
@@ -101,7 +102,10 @@ export default function MatchManagement() {
 
   /** Changes one division of the active event. */
   const patchDivision = (s: Store, divisionId: string, fn: (d: Division) => Division): Store =>
-    patchEvent(s, event.id, (e) => ({ ...e, divisions: e.divisions.map((d) => (d.id === divisionId ? fn(d) : d)) }));
+    // Changes to a division can drop its draw, so the remaining draws are packed again.
+    patchEvent(s, event.id, (e) =>
+      scheduleEventDraws({ ...e, divisions: e.divisions.map((d) => (d.id === divisionId ? fn(d) : d)) }),
+    );
 
   const divisionName = (d: Division) => d.name.trim() || t("mm.defaultDivision");
   const totalEntries = event.divisions.reduce((n, d) => n + d.entries.length, 0);
@@ -188,7 +192,7 @@ export default function MatchManagement() {
   const clearParticipants = () => {
     if (!window.confirm(t("mm.confirmClearDivision", { division: divisionName(division) }))) return;
     const saved = update((s) => patchDivision(s, division.id, (d) => ({ ...d, entries: [], draw: null })));
-    done(saved, t("mm.cleared"));
+    done(saved, t("mm.clearedDivision", { division: divisionName(division) }));
   };
 
   // ---------- events ----------
@@ -301,7 +305,7 @@ export default function MatchManagement() {
     const saved = update((s) =>
       patchEvent(s, event.id, (e) => {
         const divisions = e.divisions.filter((d) => d.id !== division.id);
-        return { ...e, divisions, activeDivisionId: divisions[0].id };
+        return scheduleEventDraws({ ...e, divisions, activeDivisionId: divisions[0].id });
       }),
     );
     done(saved, t("mm.dv.removed", { name: divisionName(division) }));
@@ -353,7 +357,11 @@ export default function MatchManagement() {
       setNotice({ text: t("mm.needTwo"), tone: "warn" });
       return;
     }
-    const saved = update((s) => patchDivision(s, division.id, (d) => ({ ...d, draw })));
+    const saved = update((s) =>
+      patchEvent(s, event.id, (e) =>
+        scheduleEventDraws({ ...e, divisions: e.divisions.map((d) => (d.id === division.id ? { ...d, draw } : d)) }),
+      ),
+    );
     done(saved, division.draw ? t("mm.redrawn") : t("mm.drawn"));
   };
 
@@ -406,7 +414,7 @@ export default function MatchManagement() {
             <span>
               {event.settings.startTime}–{event.settings.endTime}
             </span>
-            <span>{t("mm.sum.players", { n: totalEntries })}</span>
+            <span>{divisionName(division)} · {t("mm.sum.players", { n: division.entries.length })}</span>
             <span>{t("mm.sum.seeds", { n: seedCount })}</span>
           </p>
         </div>
@@ -828,7 +836,7 @@ function SettingsTab({
   const commitName = () => {
     const name = nameDraft.trim().replace(/\s+/g, " ");
     if (divisionTaken(name)) {
-      setNameError(t("mm.dv.errDuplicate", { name }));
+      setNameError(t("mm.dv.errDuplicate", { name: name || t("mm.defaultDivision") }));
       return;
     }
     setNameError("");
