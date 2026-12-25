@@ -7,6 +7,7 @@ import { LANGS } from "@/lib/i18n";
 import { AuthControls } from "./AuthControls";
 import { useI18n } from "./I18nProvider";
 import { Logo } from "./Logo";
+import { RoleAccentBar } from "./RoleSwitcherNav";
 
 /** ID / EN toggle. Shown in the bar from 480px up, and inside the open menu below that. */
 function LangSwitch({ className }: { className: string }) {
@@ -86,6 +87,7 @@ export function SiteHeader() {
 
   return (
     <header className={`nav${mobile ? " menu-open" : ""}`} ref={headerRef}>
+      <RoleAccentBar />
       <div className="wrap nav-bar">
         <a className="logo" href="/" aria-label={t("nav.homeAria")} onClick={close}>
           <Logo />

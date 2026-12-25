@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { avatarUrlFromUser, displayNameFromUser, initialsFromName } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { safeNextPath } from "@/lib/supabase/redirect";
+import { useActiveRole } from "./ActiveRoleProvider";
 import { useI18n } from "./I18nProvider";
-
-type AuthState = { status: "loading" } | { status: "ready"; user: User | null };
+import { RoleSwitcherNav } from "./RoleSwitcherNav";
 
 function Avatar({ user, name }: { user: User; name: string }) {
   const src = avatarUrlFromUser(user);
@@ -32,82 +28,47 @@ export function AuthControls({
   onNavigate?: () => void;
 }) {
   const { t } = useI18n();
-  const [auth, setAuth] = useState<AuthState>({ status: "loading" });
-  const [busy, setBusy] = useState(false);
-  const configured = isSupabaseConfigured();
-
-  useEffect(() => {
-    const supabase = createClient();
-    if (!supabase) {
-      setAuth({ status: "ready", user: null });
-      return;
-    }
-
-    let cancelled = false;
-    supabase.auth.getUser().then(({ data }) => {
-      if (!cancelled) setAuth({ status: "ready", user: data.user ?? null });
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuth({ status: "ready", user: session?.user ?? null });
-    });
-
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const signIn = async () => {
-    const supabase = createClient();
-    if (!supabase || busy) return;
-    setBusy(true);
-    const next = safeNextPath("/profil");
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo },
-    });
-    if (error) setBusy(false);
-  };
-
-  const signOut = async () => {
-    const supabase = createClient();
-    if (!supabase || busy) return;
-    setBusy(true);
-    await supabase.auth.signOut({ scope: "local" });
-    setBusy(false);
-    onNavigate?.();
-    window.location.assign("/");
-  };
+  const { status, configured, user, signIn, signOut, authBusy } = useActiveRole();
 
   const className = variant === "menu" ? "nav-auth nav-auth-menu" : "nav-auth nav-auth-bar";
 
-  if (auth.status === "loading") {
+  if (status === "loading") {
     return <div className={className} aria-hidden="true" />;
   }
 
-  if (!auth.user) {
+  if (!user) {
     return (
       <div className={className}>
-        <button type="button" className="nav-auth-btn" onClick={signIn} disabled={busy || !configured}>
-          {busy ? t("auth.signingIn") : variant === "bar" ? t("auth.signInShort") : t("auth.signIn")}
+        <button
+          type="button"
+          className="nav-auth-btn"
+          onClick={() => void signIn("/profil")}
+          disabled={authBusy || !configured}
+        >
+          {authBusy ? t("auth.signingIn") : variant === "bar" ? t("auth.signInShort") : t("auth.signIn")}
         </button>
       </div>
     );
   }
 
-  const name = displayNameFromUser(auth.user) || t("auth.account");
+  const name = displayNameFromUser(user) || t("auth.account");
 
   return (
     <div className={className}>
+      {variant === "bar" ? <RoleSwitcherNav onNavigate={onNavigate} /> : null}
       <a className="nav-user" href="/profil" onClick={onNavigate}>
-        <Avatar user={auth.user} name={name} />
+        <Avatar user={user} name={name} />
         <span className="nav-user-name">{name}</span>
       </a>
-      <button type="button" className="nav-auth-out" onClick={signOut} disabled={busy}>
+      <button
+        type="button"
+        className="nav-auth-out"
+        onClick={() => {
+          onNavigate?.();
+          void signOut(true);
+        }}
+        disabled={authBusy}
+      >
         {t("auth.signOut")}
       </button>
     </div>

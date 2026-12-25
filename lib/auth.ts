@@ -1,23 +1,15 @@
 import type { User } from "@supabase/supabase-js";
+import { APP_ROLES, isAppRole, roleLabel as appRoleLabel, type AppRole } from "./roles";
 
-export const PROFILE_ROLES = ["superuser", "event_organizer", "trainer", "trainee"] as const;
-export type ProfileRole = (typeof PROFILE_ROLES)[number];
+export const PROFILE_ROLES = APP_ROLES;
+export type ProfileRole = AppRole;
 
 export function isProfileRole(value: unknown): value is ProfileRole {
-  return typeof value === "string" && (PROFILE_ROLES as readonly string[]).includes(value);
+  return isAppRole(value);
 }
 
 export function roleLabel(role: ProfileRole): string {
-  switch (role) {
-    case "superuser":
-      return "Superuser";
-    case "event_organizer":
-      return "Event Organizer";
-    case "trainer":
-      return "Trainer";
-    case "trainee":
-      return "Trainee";
-  }
+  return appRoleLabel(role);
 }
 
 export function displayNameFromUser(user: User): string {
