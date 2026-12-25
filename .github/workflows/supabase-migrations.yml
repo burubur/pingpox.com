@@ -39,5 +39,5 @@ jobs:
 
       - name: Link Supabase project and push migrations
         run: |
-          supabase link --project-ref dyjluyelyptoltpoklqr --password "$SUPABASE_DB_PASSWORD"
-          supabase db push --yes
+          supabase link --project-ref dyjluyelyptoltpoklqr
+          supabase db push --remote --yes
