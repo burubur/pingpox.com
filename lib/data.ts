@@ -1,9 +1,12 @@
-import fs from "node:fs";
-import path from "node:path";
+import tournamentsJson from "@/data/tournaments.json";
 import { normalize, type RawTournament, type Tournament } from "./tournament";
 
-/** The only data file. The scouting bot replaces it to update the site (see README). */
-export const DATA_FILE = path.join(process.cwd(), "data", "tournaments.json");
+/**
+ * The only data file. The scouting bot replaces it to update the site (see README).
+ * It is bundled through the static import below, so pages rendered by a serverless
+ * function never depend on the file existing on disk at runtime.
+ */
+export const DATA_FILE = "data/tournaments.json";
 
 export type SiteData = {
   updatedAt: string | null;
@@ -18,7 +21,7 @@ let cache: SiteData | null = null;
  */
 export function getSiteData(): SiteData {
   if (cache) return cache;
-  const raw: unknown = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+  const raw: unknown = tournamentsJson;
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as { tournaments?: unknown }).tournaments)) {
     throw new Error(`${DATA_FILE}: field "tournaments" harus berupa array.`);
   }

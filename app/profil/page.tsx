@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function Page({ searchParams }: { searchParams: { masuk?: string } }) {
-  return <ProfileView signInFailed={searchParams.masuk === "gagal"} />;
+// Static page: ProfileView reads ?masuk=gagal in the browser, so this route is
+// prerendered at build time instead of running as a serverless function.
+export default function Page() {
+  return <ProfileView />;
 }

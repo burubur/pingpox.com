@@ -18,12 +18,14 @@ type ProfileState =
   | { status: "anon"; configured: boolean; error: boolean }
   | { status: "user"; user: User; role: ProfileRole | null; roleReady: boolean };
 
-export function ProfileView({ signInFailed }: { signInFailed: boolean }) {
+export function ProfileView() {
   const { t } = useI18n();
   const [state, setState] = useState<ProfileState>({ status: "loading" });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Read ?masuk=gagal here so the page itself stays static.
+    const signInFailed = new URLSearchParams(window.location.search).get("masuk") === "gagal";
     const supabase = createClient();
     if (!supabase) {
       setState({ status: "anon", configured: false, error: signInFailed });
@@ -33,22 +35,36 @@ export function ProfileView({ signInFailed }: { signInFailed: boolean }) {
     let cancelled = false;
 
     const load = async () => {
-      const { data } = await supabase.auth.getUser();
-      const user = data.user;
-      if (cancelled) return;
-      if (!user) {
-        setState({ status: "anon", configured: true, error: signInFailed });
-        return;
-      }
+      try {
+        const { data } = await supabase.auth.getUser();
+        const user = data.user;
+        if (cancelled) return;
+        if (!user) {
+          setState({ status: "anon", configured: true, error: signInFailed });
+          return;
+        }
 
-      setState({ status: "user", user, role: null, roleReady: false });
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-      if (cancelled) return;
-      const role = isProfileRole(profile?.role) ? profile.role : null;
-      setState({ status: "user", user, role, roleReady: true });
+        setState({ status: "user", user, role: null, roleReady: false });
+        // A missing row or a failed query (RLS, network) just leaves the role unknown.
+        let role: ProfileRole | null = null;
+        try {
+          const { data: profile, error } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle();
+          if (!error && isProfileRole(profile?.role)) role = profile.role;
+        } catch {
+          role = null;
+        }
+        if (cancelled) return;
+        setState({ status: "user", user, role, roleReady: true });
+      } catch {
+        if (!cancelled) setState({ status: "anon", configured: true, error: signInFailed });
+      }
     };
 
-    load();
+    void load();
 
     const {
       data: { subscription },
@@ -62,7 +78,7 @@ export function ProfileView({ signInFailed }: { signInFailed: boolean }) {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, [signInFailed]);
+  }, []);
 
   const signIn = async () => {
     const supabase = createClient();
