@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LIST_HREF } from "@/lib/chrome";
 import { LANGS } from "@/lib/i18n";
+import { AuthControls } from "./AuthControls";
 import { useI18n } from "./I18nProvider";
 import { Logo } from "./Logo";
 
@@ -158,6 +159,7 @@ export function SiteHeader() {
             {t("nav.courses")}
           </a>
           <LangSwitch className="langsw langsw-menu" />
+          <AuthControls variant="menu" onNavigate={close} />
         </nav>
         <form className="navsearch" action={LIST_HREF} method="get" role="search">
           <label>
@@ -167,6 +169,7 @@ export function SiteHeader() {
           <button type="submit">{t("nav.search")}</button>
         </form>
         <LangSwitch className="langsw langsw-bar" />
+        <AuthControls variant="bar" onNavigate={close} />
         <button
           ref={toggleBtn}
           type="button"

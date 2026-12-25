@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import ComingSoon from "@/components/ComingSoon";
+import { ProfileView } from "@/components/ProfileView";
 
-export const metadata: Metadata = { robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Profil",
+  robots: { index: false },
+};
 
-export default function Page() {
-  return <ComingSoon title="soon.profile.title" text="soon.profile.text" />;
+export default function Page({ searchParams }: { searchParams: { masuk?: string } }) {
+  return <ProfileView signInFailed={searchParams.masuk === "gagal"} />;
 }
