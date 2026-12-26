@@ -66,7 +66,7 @@ export default function LiveTableGrid({ data }: { data: CourtBoardData }) {
                       ) : (
                         <span className="lt-score lt-score-none">–</span>
                       )}
-                      {table.status === "live" || table.history.length > 0 ? (
+                      {table.status === "live" || table.points !== null ? (
                         <span className="lt-sets">
                           {t("sb.setsWord")} {sa}–{sb}
                         </span>

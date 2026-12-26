@@ -304,7 +304,7 @@ function TableCard({
                   <span className="ct-player">{name}</span>
                   <span className="ct-sets">
                     <span className="sr">{t("ct.sets")}: </span>
-                    {status === "live" || table.history.length > 0 ? (i === 0 ? setA : setB) : "–"}
+                    {status === "live" || table.points !== null ? (i === 0 ? setA : setB) : "–"}
                   </span>
                   <span className={`ct-pts${lead ? " is-lead" : ""}`}>
                     <span className="sr">{t("ct.game")}: </span>
