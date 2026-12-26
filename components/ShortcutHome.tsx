@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CALENDAR_HREF, featuredEvent, LIST_HREF, type ChromeEvent } from "@/lib/chrome";
 import { fmtRange, type DayKey } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
+import HowItWorks from "./HowItWorks";
 import ShortcutGrid, { type Shortcut } from "./ShortcutGrid";
 import { useI18n } from "./I18nProvider";
 
@@ -65,6 +66,8 @@ export default function ShortcutHome({
             <p className="sh-next-empty">{t("sh.noNext")}</p>
           )}
         </section>
+
+        <HowItWorks />
       </div>
     </main>
   );
