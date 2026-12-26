@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { avatarUrlFromUser, displayNameFromUser, initialsFromName } from "@/lib/auth";
 import {
   extraHeldTabs,
@@ -59,6 +59,11 @@ export function ProfileView() {
   const [applyRole, setApplyRole] = useState<ApplyableRole | null>(null);
   const [applyBusy, setApplyBusy] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
+  const approvalRefreshIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    approvalRefreshIds.current = new Set();
+  }, [user?.id]);
 
   useEffect(() => {
     setSignInFailed(new URLSearchParams(window.location.search).get("masuk") === "gagal");
@@ -85,7 +90,14 @@ export function ProfileView() {
     setAppsError(null);
     const next = (data ?? []).map(parseRoleApplication).filter((row): row is RoleApplication => row !== null);
     setApplications(next);
-    if (next.some((row) => row.status === "approved" && !heldRoles.includes(row.requested_role))) {
+    const missingApproved = next.filter(
+      (row) =>
+        row.status === "approved" &&
+        !heldRoles.includes(row.requested_role) &&
+        !approvalRefreshIds.current.has(row.id),
+    );
+    if (missingApproved.length > 0) {
+      for (const row of missingApproved) approvalRefreshIds.current.add(row.id);
       void refreshAccount();
     }
   }, [heldRoles, refreshAccount, t, user]);
@@ -104,13 +116,14 @@ export function ProfileView() {
     [heldRoles, isSuperuser],
   );
   const extraTabs = useMemo(
-    () => (roleReady ? extraHeldTabs(heldRoles, isSuperuser) : []),
-    [heldRoles, isSuperuser, roleReady],
+    () => extraHeldTabs(heldRoles, isSuperuser),
+    [heldRoles, isSuperuser],
   );
 
   useEffect(() => {
+    if (!roleReady) return;
     if (tab !== "account" && !extraTabs.includes(tab)) setTab("account");
-  }, [extraTabs, tab]);
+  }, [extraTabs, roleReady, tab]);
 
   const unheldApplyRoles = useMemo(() => {
     if (!roleReady || isSuperuser) return [] as ApplyableRole[];
