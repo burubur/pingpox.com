@@ -4,10 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LIST_HREF } from "@/lib/chrome";
 import { LANGS } from "@/lib/i18n";
+import { useActiveRole } from "./ActiveRoleProvider";
 import { AuthControls } from "./AuthControls";
 import { useI18n } from "./I18nProvider";
 import { Logo } from "./Logo";
-import { RoleAccentBar } from "./RoleSwitcherNav";
 
 /** ID / EN toggle. Shown in the bar from 480px up, and inside the open menu below that. */
 function LangSwitch({ className }: { className: string }) {
@@ -33,6 +33,7 @@ function LangSwitch({ className }: { className: string }) {
 export function SiteHeader() {
   const path = usePathname();
   const { t } = useI18n();
+  const { user, roleReady, hasAccess } = useActiveRole();
   const [mobile, setMobile] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -49,6 +50,8 @@ export function SiteHeader() {
   const onLive = path === "/live";
   const onPoster = path === "/poster";
   const onRegistration = path === "/pendaftaran";
+  const onManage = path === "/kelola" || !!path?.startsWith("/kelola/");
+  const showManage = Boolean(user && roleReady && hasAccess("event_organizer"));
 
   useEffect(() => {
     setMobile(false);
@@ -87,7 +90,6 @@ export function SiteHeader() {
 
   return (
     <header className={`nav${mobile ? " menu-open" : ""}`} ref={headerRef}>
-      <RoleAccentBar />
       <div className="wrap nav-bar">
         <a className="logo" href="/" aria-label={t("nav.homeAria")} onClick={close}>
           <Logo />
@@ -152,6 +154,16 @@ export function SiteHeader() {
           >
             {t("nav.poster")}
           </a>
+          {showManage ? (
+            <a
+              href="/kelola"
+              className={onManage ? "on" : undefined}
+              aria-current={onManage ? "page" : undefined}
+              onClick={close}
+            >
+              {t("nav.manage")}
+            </a>
+          ) : null}
           <a
             href="/kursus"
             className={onCourses ? "on" : undefined}

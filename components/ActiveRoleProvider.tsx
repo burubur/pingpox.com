@@ -1,32 +1,23 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { getRoleMeta, isAppRole, type AppRole } from "@/lib/roles";
+import { isAppRole, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { safeNextPath } from "@/lib/supabase/redirect";
-
-export interface RoleToast {
-  role: AppRole;
-  message: string;
-}
 
 interface ActiveRoleContextValue {
   status: "loading" | "ready";
   configured: boolean;
   user: User | null;
   primaryRole: AppRole | null;
-  activeRole: AppRole;
   heldRoles: AppRole[];
+  clubName: string | null;
   roleReady: boolean;
   isSuperuser: boolean;
-  switchingRole: AppRole | null;
-  toast: RoleToast | null;
-  error: string | null;
-  canSwitchTo: (role: AppRole) => boolean;
-  switchRole: (role: AppRole) => Promise<boolean>;
-  dismissToast: () => void;
+  hasAccess: (role: AppRole) => boolean;
+  refreshAccount: () => Promise<void>;
   signIn: (nextPath?: string) => Promise<void>;
   signOut: (redirectToHome?: boolean) => Promise<void>;
   authBusy: boolean;
@@ -39,62 +30,35 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
   const [status, setStatus] = useState<"loading" | "ready">("loading");
   const [user, setUser] = useState<User | null>(null);
   const [primaryRole, setPrimaryRole] = useState<AppRole | null>(null);
-  const [activeRole, setActiveRole] = useState<AppRole>("guest");
   const [heldRoles, setHeldRoles] = useState<AppRole[]>([]);
+  const [clubName, setClubName] = useState<string | null>(null);
   const [roleReady, setRoleReady] = useState(false);
-  const [switchingRole, setSwitchingRole] = useState<AppRole | null>(null);
-  const [toast, setToast] = useState<RoleToast | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearToastTimer = () => {
-    if (toastTimer.current) {
-      clearTimeout(toastTimer.current);
-      toastTimer.current = null;
-    }
-  };
-
-  const showToast = useCallback((next: RoleToast) => {
-    clearToastTimer();
-    setToast(next);
-    toastTimer.current = setTimeout(() => {
-      setToast(null);
-      toastTimer.current = null;
-    }, 3200);
-  }, []);
-
-  const dismissToast = useCallback(() => {
-    clearToastTimer();
-    setToast(null);
-  }, []);
 
   const resetAnon = useCallback(() => {
     setUser(null);
     setPrimaryRole(null);
-    setActiveRole("guest");
     setHeldRoles([]);
+    setClubName(null);
     setRoleReady(true);
-    setError(null);
     setStatus("ready");
   }, []);
 
-  const loadRolesForUser = useCallback(async (u: User, cancelledRef: { current: boolean }) => {
+  const loadRolesForUser = useCallback(async (u: User, cancelledRef?: { current: boolean }) => {
     const supabase = createClient();
     if (!supabase) return;
 
     setUser(u);
     setStatus("ready");
     setRoleReady(false);
-    setError(null);
 
     let nextPrimary: AppRole | null = null;
-    let nextActive: AppRole = "normal_user";
+    let nextClub: string | null = null;
     const heldSet = new Set<AppRole>(["normal_user"]);
 
     try {
       const [profileRes, rolesRes] = await Promise.all([
-        supabase.from("profiles").select("role, active_role").eq("id", u.id).maybeSingle(),
+        supabase.from("profiles").select("role, club_name").eq("id", u.id).maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", u.id),
       ]);
 
@@ -103,10 +67,8 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
           nextPrimary = profileRes.data.role;
           heldSet.add(profileRes.data.role);
         }
-        if (isAppRole(profileRes.data.active_role)) {
-          nextActive = profileRes.data.active_role;
-        } else if (nextPrimary) {
-          nextActive = nextPrimary;
+        if (typeof profileRes.data.club_name === "string" && profileRes.data.club_name.trim()) {
+          nextClub = profileRes.data.club_name.trim();
         }
       }
 
@@ -119,10 +81,10 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       // Keep safe defaults on transient network error
     }
 
-    if (cancelledRef.current) return;
+    if (cancelledRef?.current) return;
     setPrimaryRole(nextPrimary);
-    setActiveRole(nextActive);
     setHeldRoles(Array.from(heldSet));
+    setClubName(nextClub);
     setRoleReady(true);
   }, []);
 
@@ -162,7 +124,6 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
     return () => {
       cancelledRef.current = true;
-      clearToastTimer();
       subscription.unsubscribe();
     };
   }, [loadRolesForUser, resetAnon]);
@@ -172,52 +133,20 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
     [primaryRole, heldRoles],
   );
 
-  const canSwitchTo = useCallback(
+  const hasAccess = useCallback(
     (role: AppRole): boolean => {
       if (!user) return role === "guest";
       if (isSuperuser) return true;
-      if (role === "guest") return true;
+      if (role === "guest" || role === "normal_user") return true;
       return heldRoles.includes(role);
     },
     [user, isSuperuser, heldRoles],
   );
 
-  const switchRole = useCallback(
-    async (role: AppRole): Promise<boolean> => {
-      const supabase = createClient();
-      if (!supabase || !user || switchingRole) return false;
-      if (role === activeRole) return true;
-      if (!canSwitchTo(role)) {
-        setError("You do not hold this role yet.");
-        return false;
-      }
-
-      setSwitchingRole(role);
-      setError(null);
-      try {
-        const { data, error: rpcError } = await supabase.rpc("switch_active_role", {
-          p_role: role,
-        });
-        if (rpcError) {
-          setError(rpcError.message || "Could not switch role. Please try again.");
-          return false;
-        }
-        const confirmed: AppRole = isAppRole(data) ? data : role;
-        setActiveRole(confirmed);
-        showToast({
-          role: confirmed,
-          message: `Switched to ${getRoleMeta(confirmed).label} mode`,
-        });
-        return true;
-      } catch {
-        setError("Network error while switching role.");
-        return false;
-      } finally {
-        setSwitchingRole(null);
-      }
-    },
-    [user, switchingRole, activeRole, canSwitchTo, showToast],
-  );
+  const refreshAccount = useCallback(async () => {
+    if (!user) return;
+    await loadRolesForUser(user);
+  }, [loadRolesForUser, user]);
 
   const signIn = useCallback(
     async (nextPath = "/profil") => {
@@ -256,16 +185,12 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       configured,
       user,
       primaryRole,
-      activeRole,
       heldRoles,
+      clubName,
       roleReady,
       isSuperuser,
-      switchingRole,
-      toast,
-      error,
-      canSwitchTo,
-      switchRole,
-      dismissToast,
+      hasAccess,
+      refreshAccount,
       signIn,
       signOut,
       authBusy,
@@ -275,16 +200,12 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       configured,
       user,
       primaryRole,
-      activeRole,
       heldRoles,
+      clubName,
       roleReady,
       isSuperuser,
-      switchingRole,
-      toast,
-      error,
-      canSwitchTo,
-      switchRole,
-      dismissToast,
+      hasAccess,
+      refreshAccount,
       signIn,
       signOut,
       authBusy,
