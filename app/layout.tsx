@@ -6,7 +6,6 @@ import { Analytics } from "@vercel/analytics/next";
 import { GoatCounterPageviews } from "@/components/GoatCounter";
 import { ActiveRoleProvider } from "@/components/ActiveRoleProvider";
 import { I18nProvider } from "@/components/I18nProvider";
-import { RoleSwitchToast } from "@/components/RoleSwitcherNav";
 import BottomTabs from "@/components/BottomTabs";
 import { SiteFooter } from "@/components/SiteChrome";
 import { SiteHeader } from "@/components/SiteNav";
@@ -47,7 +46,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             {children}
             <SiteFooter updated={updated} events={events} buildDay={buildDay} />
             <BottomTabs />
-            <RoleSwitchToast />
           </ActiveRoleProvider>
         </I18nProvider>
         <SpeedInsights />

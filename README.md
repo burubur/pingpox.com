@@ -146,31 +146,16 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 
 ## Roadmap
 
-### Shipped
+[GitHub Issues](https://github.com/burubur/pingpox.com/issues) are the single source of truth for the pingpox.com backlog, feature requests and queued work. All planned work is grouped under seven epics:
 
-- M1 site shell
-- M2 events hub (including tab fixes)
-- M3 players page `/pemain` (PR #12)
-- M4 news pages `/berita` (PR #13, #15)
-- Home carousel (PR #14)
-- Turnamen nav as a plain link (PR #18)
-- "Tentang data" menu removed (PR #19)
+| Epic | Scope | Status on `main` |
+| --- | --- | --- |
+| [#88 Authentication & Accounts](https://github.com/burubur/pingpox.com/issues/88) | Google sign-in, account types, roles and access, profile, notifications, superadmin | **In progress.** Live: Google sign-in and `/profil` (#41), hardcoded owner superuser, Normal User and Guest account types (#95), multi-role accounts with the active role switcher (#96). Next: role application flow on `/profil` (#97). Also open: #81, #51, #52, #69. `/notifikasi` is still a coming-soon page. |
+| [#89 Multi-tenancy & Organizations](https://github.com/burubur/pingpox.com/issues/89) | Organization-scoped multi-tenant organizers, shared Match Management data across devices, event admin user management | **Queued.** Open: #49, #80, #83. |
+| [#90 Tournament Management](https://github.com/burubur/pingpox.com/issues/90) | Module spec, participant lists, on-site registration and payments, poster templates, announcements, timelines, staffing, event types, replicable templates, data intake checklist | **Queued.** The `/kelola` Match Management trial (registration, player database, Excel/CSV import, divisions, seeding, draw) is live as a trial with data kept in the browser. `/pendaftaran` and `/poster` are live; `/peserta` is still coming soon. Open: #36, #40, #50, #53–#60, #82. |
+| [#91 Match Scoring & Brackets](https://github.com/burubur/pingpox.com/issues/91) | Result entry and standings, public Draw & Bracket, match schedule and table assignment, bracket controls, `/meja` board, referee scoreboard with live sync, automatic table allocation, live streams per table | **Queued.** Trial pages are live: `/meja` (example data), referee scoreboard behind `NEXT_PUBLIC_ENABLE_REFEREE_SCOREBOARD`, same-browser score overlay on `/meja` and `/live`, spectator view, YouTube live/video per tournament. `/undian` is still coming soon. Open: #77, #78, #79, #84, #34, #35, #85, #86. |
+| [#92 Public Pages, Profiles & Draw](https://github.com/burubur/pingpox.com/issues/92) | Rankings, results, player directory, news, How It Works guide, locations and About, partner video links | **Queued.** `/pemain`, `/hasil`, `/peringkat` and `/berita` exist but have no data yet. Open: #38, #70, #71, #75, #65, #66, #67. |
+| [#93 Venues, Booking, Coaching & Hardware](https://github.com/burubur/pingpox.com/issues/93) | Venue and court management, trainee and trainer booking, course packages, coach offerings, player evaluation, pricing, membership, ball robot prototype | **Queued.** `/kursus` is still coming soon. Open: #61–#64, #39, #87, #68, #72, #73, #74. |
+| [#94 Infrastructure, Data & DevOps](https://github.com/burubur/pingpox.com/issues/94) | Staging environment, contributor setup and merge rules, decision on stale issues #1–#3 | **Queued.** Open: #76, #37, #33, #1–#3. |
 
-### Next
-
-- Kursus `/kursus` (nav entry, `data/courses.json`): table tennis course packages and player evaluation, booking by contact, no online payment. **In progress**: structure only, shows "segera hadir" until package details and booking contact are supplied
-- Rankings: `/peringkat` page shipped with empty state, awaiting a real data source (`data/rankings.json`)
-- Results `/hasil` (nav entry, `data/results.json`): tournament match results. **In progress**: structure only, shows "segera hadir" until official results are supplied
-- [ ] Multi-language support (i18n), e.g. Indonesian and English
-
-### Event/tournament management
-
-- [ ] Poster creation for social media ads and publication. **In progress**: `/poster` MVP generates a downloadable PNG poster plus caption from `data/tournaments.json` (ID/EN); size picker added for 4:5 feed, 1:1 square and 9:16 story; templates and direct publishing not done yet
-- [ ] Opening event registration. **In progress**: `/pendaftaran` MVP lists tournaments whose announced registration deadline has not passed, with fee, categories and a link to the organizer's public registration channel (ID/EN); no in-site sign-up, payment or "registration opens on" date yet
-- [ ] Registration handling
-- [ ] Payment handling
-- [ ] Live scoring per court. **In progress**: referee scoreboard per court at `/meja/[court]/skor` (ID/EN), behind `NEXT_PUBLIC_ENABLE_REFEREE_SCOREBOARD` (on unless set to `false` / `0` / `off`). Points, games, serve rotation, undo, and set close at 11 with a 2-point lead run in the browser. The score is saved in this browser only (localStorage) and mirrored to `/meja`, `/live`, and the read-only spectator view at `/meja/[court]/penonton` in the same browser (BroadcastChannel / storage events). The sync layer is ready for a later Supabase Realtime adapter; cross-device sync is not done yet.
-- [ ] Live video per court. **In progress**: optional `youtube_live` / `youtube_videos` per tournament, a "Live / Video" tab on the detail page and a `/live` page, using privacy-friendly click-to-load YouTube embeds (ID/EN); per-court streams and in-site streaming are not done
-- [ ] Automatic multi-table (court) allocation
-- [ ] Draw management
-- And more
+Already shipped and not tracked as open work: the site shell and events hub, the tournament schedule and calendar, `/pendaftaran`, `/poster`, the ID/EN language switch, the home shortcut menu and mobile tabs, and the GoatCounter pageviews.
