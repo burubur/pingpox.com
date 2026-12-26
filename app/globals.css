@@ -678,6 +678,27 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .sh-badge{align-self:flex-start}
 .sh-next-empty{margin:0;padding:16px;border:1px dashed rgba(255,255,255,.25);border-radius:16px;color:#d7dae2}
 
+/* ---------- home: how it works ---------- */
+.hiw{padding-top:4px}
+.hiw-kicker{margin:0 0 4px;font-family:var(--cond);font-weight:700;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:#fdba74}
+.hiw-title{margin:0;font-family:var(--cond);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.03em;color:#fff;border-left:6px solid #f97316;padding-left:10px}
+.hiw-lead{margin:8px 0 12px;color:#c3c9d6;font-size:14px}
+.hiw-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hiw-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;align-content:start;padding:12px;border-radius:16px;background:#0f172a;border:1px solid #2a3550;border-top:3px solid #f97316}
+.hiw-num{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#c2410c;color:#fff;font-family:var(--cond);font-weight:800;font-size:18px;line-height:1}
+.hiw-body{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.hiw-step-title{margin:0;font-family:var(--cond);font-weight:800;font-size:18px;letter-spacing:.03em;text-transform:uppercase;color:#fff}
+.hiw-step-text{margin:0;color:#d7dae2;font-size:13.5px;line-height:1.45}
+.hiw-cta{display:inline-flex;align-items:center;gap:4px;margin-top:4px;min-height:32px;color:#fdba74;font-weight:700;font-size:13.5px;text-decoration:none}
+.hiw-cta:hover{color:#fff}
+.hiw-cta:focus-visible{outline:2px solid #f97316;outline-offset:3px;border-radius:4px}
+@media(min-width:760px){
+  .hiw-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+  .hiw-step{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px}
+  .hiw-body{flex:1;width:100%}
+  .hiw-cta{margin-top:auto}
+}
+
 /* ---------- event detail shortcut grid ---------- */
 .ev-shortcuts{padding-top:16px;padding-bottom:4px}
 .ev-shortcuts .sc-btn{min-height:92px}
