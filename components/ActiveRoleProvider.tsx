@@ -55,6 +55,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
   const primaryRoleRef = useRef<AppRole | null>(null);
   const heldRolesRef = useRef<AppRole[]>([]);
   const clubNameRef = useRef<string | null>(null);
+  const sessionResolvingRef = useRef(false);
 
   const resetAnon = useCallback(() => {
     sessionEpochRef.current += 1;
@@ -142,7 +143,12 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       const currentLoadRunning = inFlightLoadsRef.current.some(
         (load) => load.epoch === sessionEpochRef.current && !load.cancelledRef?.current,
       );
-      if (current && loadedUserIdRef.current !== current.id && !currentLoadRunning) {
+      if (
+        current &&
+        !sessionResolvingRef.current &&
+        loadedUserIdRef.current !== current.id &&
+        !currentLoadRunning
+      ) {
         primaryRoleRef.current = null;
         heldRolesRef.current = ["normal_user"];
         clubNameRef.current = null;
@@ -210,6 +216,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
     const cancelledRef = { current: false };
     const epoch = sessionEpochRef.current;
+    sessionResolvingRef.current = true;
 
     supabase.auth
       .getUser()
@@ -254,6 +261,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
     return () => {
       cancelledRef.current = true;
+      sessionResolvingRef.current = false;
       subscription.unsubscribe();
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("focus", refreshIfVisible);
