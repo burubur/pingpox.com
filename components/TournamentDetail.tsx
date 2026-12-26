@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { drawHref } from "@/lib/draws";
 import { fmtDay, fmtRange, safeUrl, type DayKey, type Tournament } from "@/lib/tournament";
 import type { MessageKey } from "@/lib/i18n";
 import { registrationState } from "@/lib/registration";
@@ -23,17 +25,19 @@ type TabId = (typeof TABS)[number]["id"];
 
 /**
  * Shortcut grid on the event page. Peserta has no page yet, so it opens a "segera hadir" placeholder.
- * Draw & Undian, Hasil and Info Event open the matching tab on this page; Jadwal opens the overview.
- * Pertandingan opens the referee scoreboard of table 1.
+ * Draw & Undian opens the public /undian page for this tournament. Hasil and Info Event open the
+ * matching tab on this page; Jadwal opens the overview. Pertandingan opens the referee scoreboard of table 1.
  */
-const EVENT_SHORTCUTS: readonly Shortcut[] = [
-  { label: "ev.players", href: "/peserta", icon: "people", tone: "blue", soon: true },
-  { label: "ev.draw", href: "#bagan", icon: "draw", tone: "purple" },
-  { label: "ev.schedule", href: "#ikhtisar", icon: "calendar", tone: "green" },
-  { label: "ev.matches", href: "/meja/1/skor", icon: "match", tone: "orange" },
-  { label: "ev.results", href: "#hasil", icon: "chart", tone: "red" },
-  { label: "ev.info", href: "#info", icon: "info", tone: "teal" },
-];
+function eventShortcuts(tournamentId: string): readonly Shortcut[] {
+  return [
+    { label: "ev.players", href: "/peserta", icon: "people", tone: "blue", soon: true },
+    { label: "ev.draw", href: drawHref(tournamentId), icon: "draw", tone: "purple" },
+    { label: "ev.schedule", href: "#ikhtisar", icon: "calendar", tone: "green" },
+    { label: "ev.matches", href: "/meja/1/skor", icon: "match", tone: "orange" },
+    { label: "ev.results", href: "#hasil", icon: "chart", tone: "red" },
+    { label: "ev.info", href: "#info", icon: "info", tone: "teal" },
+  ];
+}
 
 function scrollPanelIntoView(id: string) {
   const panel = document.getElementById(id);
@@ -128,7 +132,7 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
         </div>
       </section>
       <div className="wrap ev-shortcuts">
-        <ShortcutGrid items={EVENT_SHORTCUTS} label={tr("ev.menu")} />
+        <ShortcutGrid items={eventShortcuts(t.id)} label={tr("ev.menu")} />
       </div>
       <div className={`event-shell${ready ? " tabs-ready" : ""}`}>
         <nav className="tabs" role="tablist" aria-label={tr("detail.sections")}>
@@ -225,6 +229,11 @@ export default function TournamentDetail({ t, buildDay }: { t: Tournament; build
           <section className={`event-panel sec${ready && active === "bagan" ? " is-on" : ""}`} id="bagan" role="tabpanel" aria-labelledby="tab-bagan">
             <h2>{tr("detail.bracket")}</h2>
             <EmptyTab>{tr("detail.bracketEmpty")}</EmptyTab>
+            <p className="dr-detail-link">
+              <Link className="btn btn-hot" href={drawHref(t.id)}>
+                {tr("draw.open")}
+              </Link>
+            </p>
           </section>
 
           <section className={`event-panel sec${ready && active === "hasil" ? " is-on" : ""}`} id="hasil" role="tabpanel" aria-labelledby="tab-hasil">

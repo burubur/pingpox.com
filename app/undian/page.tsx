@@ -1,8 +1,29 @@
 import type { Metadata } from "next";
-import ComingSoon from "@/components/ComingSoon";
+import { Suspense } from "react";
+import { DrawBrowserStatic, DrawBrowserWithParams } from "@/components/DrawBrowser";
+import { getSiteData } from "@/lib/data";
+import { drawTournamentOptions, getDrawCatalog } from "@/lib/draws";
 
-export const metadata: Metadata = { robots: { index: false } };
+const TITLE = "Draw & Undian";
+const DESCRIPTION =
+  "Undian kualifikasi (pool / grup) dan bagan utama turnamen tenis meja. Pilih turnamen dan divisi untuk melihat draw yang sudah dipublikasikan.";
 
-export default function Page() {
-  return <ComingSoon title="soon.draw.title" text="soon.draw.text" />;
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/undian" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/undian" },
+};
+
+export default function DrawPage() {
+  const catalog = getDrawCatalog();
+  const props = {
+    tournaments: drawTournamentOptions(getSiteData().tournaments),
+    catalog,
+  };
+  return (
+    <Suspense fallback={<DrawBrowserStatic {...props} />}>
+      <DrawBrowserWithParams {...props} />
+    </Suspense>
+  );
 }
