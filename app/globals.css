@@ -687,6 +687,8 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .soon-title{margin:0;font-family:var(--cond);font-weight:800;font-size:30px;text-transform:uppercase}
 
 /* ---------- profile / auth ---------- */
+.profil-page{background:#0B1120;color:#e2e8f0;padding:24px 0 48px;min-height:calc(100vh - 220px)}
+main.profil-page + footer{margin-top:0}
 .profile-card{max-width:560px;margin:12px auto 0;padding:24px 20px;border:1px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:0 10px 28px rgba(10,12,20,.06)}
 .profile-card-signin{text-align:center}
 .profile-card .lbl{color:#c2410c}

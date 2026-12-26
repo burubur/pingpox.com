@@ -4,7 +4,6 @@ import type { User } from "@supabase/supabase-js";
 import { avatarUrlFromUser, displayNameFromUser, initialsFromName } from "@/lib/auth";
 import { useActiveRole } from "./ActiveRoleProvider";
 import { useI18n } from "./I18nProvider";
-import { RoleSwitcherNav } from "./RoleSwitcherNav";
 
 function Avatar({ user, name }: { user: User; name: string }) {
   const src = avatarUrlFromUser(user);
@@ -55,7 +54,6 @@ export function AuthControls({
 
   return (
     <div className={className}>
-      {variant === "bar" ? <RoleSwitcherNav onNavigate={onNavigate} /> : null}
       <a className="nav-user" href="/profil" onClick={onNavigate}>
         <Avatar user={user} name={name} />
         <span className="nav-user-name">{name}</span>
