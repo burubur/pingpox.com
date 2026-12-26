@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CALENDAR_HREF, featuredEvent, LIST_HREF, type ChromeEvent } from "@/lib/chrome";
 import { fmtRange, type DayKey } from "@/lib/tournament";
 import { useToday } from "@/lib/use-today";
+import { canAccessManage } from "@/lib/role-applications";
+import { useActiveRole } from "./ActiveRoleProvider";
 import HowItWorks from "./HowItWorks";
 import ShortcutGrid, { type Shortcut } from "./ShortcutGrid";
 import { useI18n } from "./I18nProvider";
@@ -32,6 +34,10 @@ export default function ShortcutHome({
   const today = useToday(buildDay);
   const feature = featuredEvent(events, today);
   const { t, lang } = useI18n();
+  const { user, roleReady, heldRoles, isSuperuser } = useActiveRole();
+  const shortcuts = SHORTCUTS.filter(
+    (item) => item.href !== "/kelola" || (Boolean(user && roleReady) && canAccessManage(heldRoles, isSuperuser)),
+  );
   return (
     <main className="sh">
       <section className="home-hero sh-hero" aria-label={t("hero.aria")}>
@@ -54,7 +60,7 @@ export default function ShortcutHome({
       </section>
 
       <div className="wrap sh-body">
-        <ShortcutGrid items={SHORTCUTS} label={t("sh.menu")} />
+        <ShortcutGrid items={shortcuts} label={t("sh.menu")} />
 
         <section className="sh-next" aria-labelledby="sh-next-title">
           <h2 id="sh-next-title" className="sh-next-h">

@@ -18,7 +18,7 @@ export interface RoleMeta {
   tintBorder: string;
   elevated: boolean;
   summary: string;
-  lockedCta: string;
+  applyHint: string;
   canApply: boolean;
   quickLink?: { href: string; label: string };
 }
@@ -32,10 +32,10 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(249, 115, 22, 0.14)",
     tintBorder: "rgba(249, 115, 22, 0.45)",
     elevated: true,
-    summary: "Full platform access. Can switch into and preview any role.",
-    lockedCta: "Restricted role",
+    summary: "Akses penuh platform dan tinjauan pengajuan peran.",
+    applyHint: "Peran terbatas.",
     canApply: false,
-    quickLink: { href: "/kelola", label: "Manage" },
+    quickLink: { href: "/kelola", label: "Kelola" },
   },
   {
     id: "event_organizer",
@@ -45,10 +45,10 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(245, 158, 11, 0.14)",
     tintBorder: "rgba(245, 158, 11, 0.45)",
     elevated: true,
-    summary: "Manage tournaments, schedules & brackets.",
-    lockedCta: "Apply (coming soon · #97)",
+    summary: "Kelola turnamen, jadwal, dan bagan.",
+    applyHint: "Untuk panitia yang menyelenggarakan turnamen.",
     canApply: true,
-    quickLink: { href: "/kelola", label: "Event Ops" },
+    quickLink: { href: "/kelola", label: "Kelola event" },
   },
   {
     id: "trainer",
@@ -58,10 +58,10 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(16, 185, 129, 0.14)",
     tintBorder: "rgba(16, 185, 129, 0.45)",
     elevated: true,
-    summary: "Manage training schedules, sessions & curriculum.",
-    lockedCta: "Apply (coming soon · #97)",
+    summary: "Kelola jadwal latihan, sesi, dan kurikulum.",
+    applyHint: "Untuk pelatih yang mengelola sesi latihan.",
     canApply: true,
-    quickLink: { href: "/kursus", label: "Training" },
+    quickLink: { href: "/kursus", label: "Latihan" },
   },
   {
     id: "trainee",
@@ -71,10 +71,10 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(56, 189, 248, 0.14)",
     tintBorder: "rgba(56, 189, 248, 0.45)",
     elevated: false,
-    summary: "View training schedule & past training videos.",
-    lockedCta: "Membership required · Apply (#97)",
+    summary: "Lihat jadwal latihan dan video latihan sebelumnya.",
+    applyHint: "Trainee membutuhkan membership yang disetujui.",
     canApply: true,
-    quickLink: { href: "/kursus", label: "My Courses" },
+    quickLink: { href: "/kursus", label: "Kursus saya" },
   },
   {
     id: "normal_user",
@@ -84,8 +84,8 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(148, 163, 184, 0.14)",
     tintBorder: "rgba(148, 163, 184, 0.4)",
     elevated: false,
-    summary: "Standard signed-in account.",
-    lockedCta: "Included with account",
+    summary: "Akun standar yang sudah masuk.",
+    applyHint: "Termasuk bersama akun.",
     canApply: false,
   },
   {
@@ -96,8 +96,8 @@ export const ROLES: readonly RoleMeta[] = [
     tintBg: "rgba(100, 116, 139, 0.14)",
     tintBorder: "rgba(100, 116, 139, 0.4)",
     elevated: false,
-    summary: "Public read-only view.",
-    lockedCta: "Public view",
+    summary: "Tampilan publik hanya-baca.",
+    applyHint: "Tampilan publik.",
     canApply: false,
   },
 ];
@@ -120,4 +120,12 @@ export function getRoleMeta(role: AppRole): RoleMeta {
 
 export function roleLabel(role: AppRole): string {
   return ROLE_MAP[role].label;
+}
+
+export function roleSummaryKey(role: AppRole): `role.${AppRole}.summary` {
+  return `role.${role}.summary`;
+}
+
+export function roleApplyHintKey(role: AppRole): `role.${AppRole}.applyHint` {
+  return `role.${role}.applyHint`;
 }
