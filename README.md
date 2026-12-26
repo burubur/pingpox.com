@@ -13,6 +13,8 @@ Tournament pages are generated at build time from **`data/tournaments.json`**. T
 - **`/pendaftaran`**: tournaments with registration open, soonest deadline first, with a province filter and "Hanya yang terkonfirmasi". "Open" means a `registration_deadline` date is set and has not passed and the event is not over (the data has no "opens on" date). Each card shows deadline, fee, categories and a button to the organizer's public registration page (`registration_url`, else a web-URL `contact`); a non-URL contact is shown as text unless it looks like a phone number. Tournaments without a deadline are only counted ("belum mengumumkan"), never listed. The home list also has a "Pendaftaran dibuka" toggle (`?daftar=1`).
 - **`/pemain`**: player directory with search and gender, province, and category filters. With an empty `players.json` it shows "Data pemain segera hadir".
 - **`/kursus`**: course packages and player evaluation from `data/courses.json` (empty packages and "segera hadir" until details are supplied; booking by contact only, no online payment).
+- **`/lokasi`**: public directory of training locations and tournament venues, with search and a city filter. Sample training entries come from `data/venues.json` and are labelled "Contoh data / sample". Tournament venues from `data/tournaments.json` are labelled "Sumber publik" only when they have an http(s) source; community-only sources stay plain text and use "Info komunitas". Phone numbers and personal contacts are never shown.
+- **`/tentang`**: public About page describing tournaments, coaching, venues, and community, in Indonesian and English.
 - **`/hasil`**: tournament match results from `data/results.json` (empty matches and "segera hadir" until official results are supplied).
 - **`/meja`**: event-ops table board (design preview): a card per table with status, category/round, players, live game score and set count, umpire and elapsed time, a summary bar, status and category filters, and the "Antrian pertandingan" queue with a local-only "Tugaskan ke meja" button. It reads **`data/courts-sample.json`**, clearly labelled "Data contoh"; there is no backend yet and nothing is saved.
 - **`/pemain/<id>`**: one page per player id in `data/players.json` (header, stats, Hasil terkini, Riwayat turnamen). Unknown ids return "Pemain tidak ditemukan".
@@ -42,6 +44,7 @@ lib/data.ts                    reads and validates data/tournaments.json (build 
 lib/tournament.ts              types, normalization, date helpers
 data/tournaments.json          tournament data
 data/players.json              player directory (empty array until approved)
+data/venues.json               sample training venues for /lokasi
 ```
 
 ## Develop
@@ -128,6 +131,31 @@ Example entry:
 ```
 
 Never add an invented tournament without `sample: true` (names starting with `[CONTOH]`, sources set to `https://example.com`).
+
+## Venue directory (`data/venues.json`)
+
+`/lokasi` reads training venues from this file and also lists unique public tournament venues from `data/tournaments.json`. Contact, phone, and email fields are ignored even if present.
+
+```text
+{
+  "updated_at": string,
+  "venues": array
+}
+
+venue = {
+  "id":          string, required
+  "name":        string, required
+  "kind":        "training" | "tournament"
+  "city":        string | null
+  "province":    string | null
+  "address":     string | null
+  "notes":       string | null
+  "source_urls": string[]
+  "sample":      boolean, optional  true = demo entry
+}
+```
+
+Never add an invented training venue without `sample: true`. Never publish phone numbers or personal contacts.
 
 ### Privacy rule for published data
 
