@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { fmtDay, fmtRange, safeUrl, type DayKey, type Tournament } from "@/lib/tournament";
 import type { MessageKey } from "@/lib/i18n";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
 import { registrationState } from "@/lib/registration";
 import { useToday } from "@/lib/use-today";
 import { Badges, Deadline, EventDate, Place, RegistrationAction, RegistrationStatus, Side, Val } from "./EventParts";
@@ -30,7 +31,7 @@ const EVENT_SHORTCUTS: readonly Shortcut[] = [
   { label: "ev.players", href: "/peserta", icon: "people", tone: "blue", soon: true },
   { label: "ev.draw", href: "#bagan", icon: "draw", tone: "purple" },
   { label: "ev.schedule", href: "#ikhtisar", icon: "calendar", tone: "green" },
-  { label: "ev.matches", href: "/meja/1/skor", icon: "match", tone: "orange" },
+  { label: "ev.matches", href: isRefereeScoreboardEnabled() ? "/meja/1/skor" : "/meja", icon: "match", tone: "orange" },
   { label: "ev.results", href: "#hasil", icon: "chart", tone: "red" },
   { label: "ev.info", href: "#info", icon: "info", tone: "teal" },
 ];

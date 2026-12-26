@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CourtSpectator from "@/components/CourtSpectator";
+import ScoreboardOff from "@/components/ScoreboardOff";
 import { getCourtBoard } from "@/lib/courts";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
 
 type Params = { params: { court: string } };
 
@@ -30,6 +32,7 @@ export function generateMetadata({ params }: Params): Metadata {
 export default function CourtSpectatorPage({ params }: Params) {
   const table = findTable(params.court);
   if (!table) notFound();
+  if (!isRefereeScoreboardEnabled()) return <ScoreboardOff court={table.id} />;
   const { bestOf, event, venue } = getCourtBoard();
   return <CourtSpectator table={table} bestOf={bestOf} event={event} venue={venue} />;
 }

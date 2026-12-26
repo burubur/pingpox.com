@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
 import { LANG_STORAGE_KEY, type MessageKey } from "@/lib/i18n";
 import {
   IMPORT_MAX_ROWS,
@@ -1418,7 +1419,9 @@ function SeedsTab({
 function ScoreLink({ table }: { table: number | null }) {
   const { t } = useI18n();
   if (table === null) return null;
-  if (table > SCORE_TABLES) return <span className="mm-table">{t("mm.table", { n: table })}</span>;
+  if (table > SCORE_TABLES || !isRefereeScoreboardEnabled()) {
+    return <span className="mm-table">{t("mm.table", { n: table })}</span>;
+  }
   return (
     <Link className="mm-table mm-table-link" href={`/meja/${table}/skor`} aria-label={t("mm.scoreAria", { n: table })}>
       {t("mm.table", { n: table })} <span aria-hidden="true">›</span>
