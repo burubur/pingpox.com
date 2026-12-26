@@ -98,6 +98,12 @@ begin
   if new.public_contact is not null then
     new.public_contact := nullif(btrim(new.public_contact), '');
   end if;
+  if new.requested_role is distinct from 'event_organizer' then
+    new.public_contact := null;
+  elsif new.public_contact is not null
+    and new.public_contact ~ '(?:\+?\d[\d[:space:]().-]{7,}\d)' then
+    raise exception 'public_contact_not_allowed';
+  end if;
 
   new.status := 'pending';
   new.reviewed_by := null;
