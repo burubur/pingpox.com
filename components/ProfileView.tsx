@@ -12,7 +12,7 @@ import {
   type RoleApplication,
   APPLYABLE_ROLES,
 } from "@/lib/role-applications";
-import { getRoleMeta, type AppRole } from "@/lib/roles";
+import { getRoleMeta, roleApplyHintKey, roleSummaryKey, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { useActiveRole } from "./ActiveRoleProvider";
 import { useI18n } from "./I18nProvider";
@@ -83,20 +83,29 @@ export function ProfileView() {
       return;
     }
     setAppsError(null);
-    setApplications((data ?? []).map(parseRoleApplication).filter((row): row is RoleApplication => row !== null));
-  }, [t, user]);
+    const next = (data ?? []).map(parseRoleApplication).filter((row): row is RoleApplication => row !== null);
+    setApplications(next);
+    if (next.some((row) => row.status === "approved" && !heldRoles.includes(row.requested_role))) {
+      void refreshAccount();
+    }
+  }, [heldRoles, refreshAccount, t, user]);
 
   useEffect(() => {
     void loadApplications();
   }, [loadApplications]);
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshAccount();
+  }, [refreshAccount, user]);
 
   const chips = useMemo(
     () => heldAccountRoles(heldRoles, isSuperuser),
     [heldRoles, isSuperuser],
   );
   const extraTabs = useMemo(
-    () => extraHeldTabs(heldRoles, isSuperuser),
-    [heldRoles, isSuperuser],
+    () => (roleReady ? extraHeldTabs(heldRoles, isSuperuser) : []),
+    [heldRoles, isSuperuser, roleReady],
   );
 
   useEffect(() => {
@@ -104,12 +113,16 @@ export function ProfileView() {
   }, [extraTabs, tab]);
 
   const unheldApplyRoles = useMemo(() => {
-    if (isSuperuser) return [] as ApplyableRole[];
+    if (!roleReady || isSuperuser) return [] as ApplyableRole[];
     return APPLYABLE_ROLES.filter((role) => !heldRoles.includes(role));
-  }, [heldRoles, isSuperuser]);
+  }, [heldRoles, isSuperuser, roleReady]);
 
   const pendingCount = unheldApplyRoles.filter((role) => latestApplicationForRole(applications, role)?.status === "pending").length;
   const availableCount = unheldApplyRoles.filter((role) => latestApplicationForRole(applications, role)?.status !== "pending").length;
+
+  const closeApplyModal = useCallback(() => {
+    if (!applyBusy) setApplyRole(null);
+  }, [applyBusy]);
 
   const submitApplication = async (draft: ApplicationDraft) => {
     const supabase = createClient();
@@ -333,7 +346,7 @@ export function ProfileView() {
                           />
                           <div className="min-w-0">
                             <p className="m-0 text-sm font-semibold text-white">{meta.label}</p>
-                            <p className="m-0 text-xs text-slate-400">{meta.applyHint}</p>
+                            <p className="m-0 text-xs text-slate-400">{t(roleApplyHintKey(role))}</p>
                             {rejected ? (
                               <p className="m-0 mt-1 text-xs font-semibold text-amber-300">
                                 {t("apply.rejected")}
@@ -377,9 +390,7 @@ export function ProfileView() {
           defaultClub={clubName ?? ""}
           busy={applyBusy}
           error={applyError}
-          onClose={() => {
-            if (!applyBusy) setApplyRole(null);
-          }}
+          onClose={closeApplyModal}
           onSubmit={submitApplication}
         />
       ) : null}
@@ -421,7 +432,7 @@ function RoleTools({ tab }: { tab: AppRole }) {
   return (
     <div>
       <h2 className="m-0 text-base font-bold text-white">{meta.label}</h2>
-      <p className="mt-2 mb-4 text-sm text-slate-400">{meta.summary}</p>
+      <p className="mt-2 mb-4 text-sm text-slate-400">{t(roleSummaryKey(tab))}</p>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {tools.map((tool) => (
           <li key={tool.href}>

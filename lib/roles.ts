@@ -121,3 +121,11 @@ export function getRoleMeta(role: AppRole): RoleMeta {
 export function roleLabel(role: AppRole): string {
   return ROLE_MAP[role].label;
 }
+
+export function roleSummaryKey(role: AppRole): `role.${AppRole}.summary` {
+  return `role.${role}.summary`;
+}
+
+export function roleApplyHintKey(role: AppRole): `role.${AppRole}.applyHint` {
+  return `role.${role}.applyHint`;
+}

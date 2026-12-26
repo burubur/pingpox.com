@@ -32,19 +32,27 @@ export function RoleApplyModal({
   const noteId = useId();
   const contactId = useId();
   const clubRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
   const [clubName, setClubName] = useState(defaultClub);
   const [note, setNote] = useState("");
   const [publicContact, setPublicContact] = useState("");
   const [fieldErrors, setFieldErrors] = useState<ApplicationFieldErrors>({});
 
+  onCloseRef.current = onClose;
+  busyRef.current = busy;
+
   useEffect(() => {
     clubRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
+      if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,7 +109,7 @@ export function RoleApplyModal({
 
         {role === "trainee" ? (
           <p className="m-0 mb-4 rounded-xl border border-[#334155] bg-[#0B1120] px-3 py-2 text-sm text-slate-300">
-            Trainee membutuhkan membership yang disetujui.
+            {t("apply.traineeNote")}
           </p>
         ) : null}
 

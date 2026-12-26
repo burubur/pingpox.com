@@ -44,13 +44,17 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
     setStatus("ready");
   }, []);
 
-  const loadRolesForUser = useCallback(async (u: User, cancelledRef?: { current: boolean }) => {
+  const loadRolesForUser = useCallback(async (
+    u: User,
+    cancelledRef?: { current: boolean },
+    quiet = false,
+  ) => {
     const supabase = createClient();
     if (!supabase) return;
 
     setUser(u);
     setStatus("ready");
-    setRoleReady(false);
+    if (!quiet) setRoleReady(false);
 
     let nextPrimary: AppRole | null = null;
     let nextClub: string | null = null;
@@ -122,9 +126,21 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       }
     });
 
+    const refreshIfVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void supabase.auth.getUser().then(({ data }) => {
+        if (cancelledRef.current || !data.user) return;
+        void loadRolesForUser(data.user, cancelledRef, true);
+      });
+    };
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
     return () => {
       cancelledRef.current = true;
       subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
     };
   }, [loadRolesForUser, resetAnon]);
 
@@ -145,7 +161,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
   const refreshAccount = useCallback(async () => {
     if (!user) return;
-    await loadRolesForUser(user);
+    await loadRolesForUser(user, undefined, true);
   }, [loadRolesForUser, user]);
 
   const signIn = useCallback(
