@@ -159,7 +159,7 @@ function DrawBrowser({ tournaments, catalog, initial }: Props & { initial: Selec
           <EmptyDraw
             title={t("draw.emptyTitle")}
             text={t("draw.emptyText", { tournament: tournament.name, division })}
-            href={tournament.sample ? undefined : eventHref(tournament)}
+            href={tournament.listed ? eventHref(tournament) : undefined}
             hrefLabel={t("draw.eventLink")}
           />
         ) : (
@@ -177,11 +177,11 @@ function DrawBrowser({ tournaments, catalog, initial }: Props & { initial: Selec
                   {t("draw.division")}: <strong>{division}</strong>
                 </p>
               </div>
-              {tournament.sample ? null : (
+              {tournament.listed ? (
                 <Link className="dr-event" href={eventHref(tournament)}>
                   {t("draw.eventLink")} <span aria-hidden="true">›</span>
                 </Link>
-              )}
+              ) : null}
             </div>
 
             <div className="dr-tabs" role="tablist" aria-label={t("draw.sections")}>
@@ -344,10 +344,10 @@ function MainDrawView({ draw }: { draw: MainDraw }) {
     <div className="dr-bracket-wrap">
       <div className="dr-bracket">
         {draw.rounds.map((round, index) => {
-          const remaining = round.matches.length;
+          const label = round.name ?? roundLabel(draw.rounds, index, t);
           return (
-            <section key={index} className="dr-bround" aria-label={roundLabel(remaining, t)}>
-              <h3>{roundLabel(remaining, t)}</h3>
+            <section key={index} className="dr-bround" aria-label={label}>
+              <h3>{label}</h3>
               <ol>
                 {round.matches.map((match, matchIndex) => (
                   <li key={matchIndex}>
@@ -366,19 +366,19 @@ function MainDrawView({ draw }: { draw: MainDraw }) {
 function BracketCard({ match }: { match: BracketMatch }) {
   const { t } = useI18n();
   return (
-    <article className="dr-bmatch">
-      <BracketSide name={match.a} winner={match.winner === "a"} />
-      <BracketSide name={match.b} winner={match.winner === "b"} />
-      <p className="dr-bscore">{match.score ?? t("draw.unplayed")}</p>
+    <article className={`dr-bmatch${match.bye ? " is-bye" : ""}`}>
+      <BracketSide name={match.a} winner={match.winner === "a"} bye={match.bye && match.a === null} />
+      <BracketSide name={match.b} winner={match.winner === "b"} bye={match.bye && match.b === null} />
+      <p className="dr-bscore">{match.bye ? t("draw.byeNote") : (match.score ?? t("draw.unplayed"))}</p>
     </article>
   );
 }
 
-function BracketSide({ name, winner }: { name: string | null; winner: boolean }) {
+function BracketSide({ name, winner, bye }: { name: string | null; winner: boolean; bye: boolean }) {
   const { t } = useI18n();
-  const label = name ?? t("draw.tbd");
+  const label = name ?? (bye ? t("draw.bye") : t("draw.tbd"));
   return (
-    <p className={`dr-bside${winner ? " is-win" : ""}${name ? "" : " is-tbd"}`}>
+    <p className={`dr-bside${winner ? " is-win" : ""}${name ? "" : " is-tbd"}${bye ? " is-bye" : ""}`}>
       <span>{label}</span>
       {winner ? <em>{t("draw.winner")}</em> : null}
     </p>
@@ -394,9 +394,19 @@ function SeedBadge({ seed }: { seed: number }) {
   );
 }
 
-function roundLabel(matchCount: number, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string {
-  if (matchCount === 1) return t("draw.final");
-  if (matchCount === 2) return t("draw.semi");
-  if (matchCount === 4) return t("draw.quarter");
-  return t("draw.roundOf", { n: matchCount * 2 });
+function roundLabel(
+  rounds: MainDraw["rounds"],
+  index: number,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
+): string {
+  const fromEnd = rounds.length - 1 - index;
+  const expected = 2 ** fromEnd;
+  // Only use Final / Semi / Quarter / Round of N when this round has the match count of a full bracket.
+  if (rounds[index].matches.length === expected) {
+    if (fromEnd === 0) return t("draw.final");
+    if (fromEnd === 1) return t("draw.semi");
+    if (fromEnd === 2) return t("draw.quarter");
+    return t("draw.roundOf", { n: expected * 2 });
+  }
+  return t("draw.roundN", { n: index + 1 });
 }

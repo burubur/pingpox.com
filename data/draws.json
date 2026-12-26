@@ -85,6 +85,29 @@
           }
         ]
       }
+    },
+    {
+      "tournament_id": "contoh-undian-2026",
+      "tournament_name": "[CONTOH] Undian Terbuka 2026",
+      "division": "Pemula",
+      "sample": true,
+      "published_at": "2026-12-20",
+      "qualification": null,
+      "main": {
+        "rounds": [
+          {
+            "matches": [
+              { "a": "Pemain Contoh M1", "b": null, "bye": true },
+              { "a": "Pemain Contoh M2", "b": "Pemain Contoh M3", "winner": null, "score": null }
+            ]
+          },
+          {
+            "matches": [
+              { "a": "Pemain Contoh M1", "b": null, "winner": null, "score": null }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

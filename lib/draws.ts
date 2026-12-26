@@ -37,9 +37,13 @@ export type BracketMatch = {
   b: string | null;
   winner: "a" | "b" | null;
   score: string | null;
+  /** True when one side is empty because the other player received a bye. */
+  bye: boolean;
 };
 
 export type MainRound = {
+  /** Optional published round title. When omitted, the page labels the round from its place in the bracket. */
+  name: string | null;
   matches: BracketMatch[];
 };
 
@@ -68,6 +72,8 @@ export type DrawTournamentOption = {
   name: string;
   categories: string[];
   sample: boolean;
+  /** True when this id has a page in data/tournaments.json. */
+  listed: boolean;
 };
 
 function str(value: unknown): string | null {
@@ -142,11 +148,17 @@ function parseQualification(value: unknown, path: string): QualificationDraw | n
   };
 }
 
-function parseBracketMatch(value: unknown, path: string): BracketMatch {
+function parseBracketMatch(value: unknown, path: string, roundIndex: number): BracketMatch {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(path, "harus berupa objek.");
   const row = value as Record<string, unknown>;
-  const winner = row.winner === "a" || row.winner === "b" ? row.winner : null;
-  return { a: str(row.a), b: str(row.b), winner, score: str(row.score) };
+  const a = str(row.a);
+  const b = str(row.b);
+  const oneSide = (a === null) !== (b === null);
+  // Opening-round byes are stored as a single named player. Later-round nulls mean "waiting for winner".
+  const bye = row.bye === true || (roundIndex === 0 && oneSide);
+  let winner: "a" | "b" | null = row.winner === "a" || row.winner === "b" ? row.winner : null;
+  if (bye && winner === null) winner = a ? "a" : b ? "b" : null;
+  return { a, b, winner, score: str(row.score), bye };
 }
 
 function parseMain(value: unknown, path: string): MainDraw | null {
@@ -158,7 +170,10 @@ function parseMain(value: unknown, path: string): MainDraw | null {
     if (!round || typeof round !== "object" || Array.isArray(round)) fail(`${path}.rounds[${i}]`, "harus berupa objek.");
     const matches = (round as { matches?: unknown }).matches;
     if (!Array.isArray(matches) || matches.length === 0) fail(`${path}.rounds[${i}]`, '"matches" harus berupa array berisi.');
-    return { matches: matches.map((match, j) => parseBracketMatch(match, `${path}.rounds[${i}].matches[${j}]`)) };
+    return {
+      name: str((round as { name?: unknown }).name),
+      matches: matches.map((match, j) => parseBracketMatch(match, `${path}.rounds[${i}].matches[${j}]`, i)),
+    };
   });
   return { rounds };
 }
@@ -223,7 +238,7 @@ export function drawTournamentOptions(tournaments: Tournament[]): DrawTournament
   const listed = tournaments
     .slice()
     .sort(compareByStart)
-    .map((t) => ({ id: t.id, name: t.name, categories: t.categories, sample: t.sample }));
+    .map((t) => ({ id: t.id, name: t.name, categories: t.categories, sample: t.sample, listed: true }));
   const known = new Set(listed.map((t) => t.id));
   const extras: DrawTournamentOption[] = [];
   for (const draw of getDrawCatalog().draws) {
@@ -235,6 +250,7 @@ export function drawTournamentOptions(tournaments: Tournament[]): DrawTournament
       name: draw.tournamentName ?? draw.tournamentId,
       categories: divisions,
       sample: draw.sample || draw.tournamentId.startsWith("contoh-"),
+      listed: false,
     });
   }
   return [...listed, ...extras];
