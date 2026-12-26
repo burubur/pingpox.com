@@ -17,7 +17,7 @@ interface ActiveRoleContextValue {
   roleReady: boolean;
   isSuperuser: boolean;
   hasAccess: (role: AppRole) => boolean;
-  refreshAccount: () => Promise<void>;
+  refreshAccount: () => Promise<boolean>;
   signIn: (nextPath?: string) => Promise<void>;
   signOut: (redirectToHome?: boolean) => Promise<void>;
   authBusy: boolean;
@@ -42,14 +42,23 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
   const [authBusy, setAuthBusy] = useState(false);
   const sessionEpochRef = useRef(0);
   const loadSeqRef = useRef(0);
+  const committedSeqRef = useRef(0);
+  const inFlightLoadsRef = useRef(0);
   const loadedUserIdRef = useRef<string | null>(null);
   const userRef = useRef<User | null>(null);
+  const primaryRoleRef = useRef<AppRole | null>(null);
+  const heldRolesRef = useRef<AppRole[]>([]);
+  const clubNameRef = useRef<string | null>(null);
 
   const resetAnon = useCallback(() => {
     sessionEpochRef.current += 1;
     loadSeqRef.current += 1;
+    committedSeqRef.current = 0;
     loadedUserIdRef.current = null;
     userRef.current = null;
+    primaryRoleRef.current = null;
+    heldRolesRef.current = [];
+    clubNameRef.current = null;
     setUser(null);
     setPrimaryRole(null);
     setHeldRoles([]);
@@ -58,12 +67,12 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
     setStatus("ready");
   }, []);
 
-  const loadRolesForUser = useCallback(async (u: User, options?: RoleLoadOptions) => {
+  const loadRolesForUser = useCallback(async (u: User, options?: RoleLoadOptions): Promise<boolean> => {
     const supabase = createClient();
-    if (!supabase) return;
+    if (!supabase) return false;
 
     const epoch = options?.epoch ?? sessionEpochRef.current;
-    if (options?.cancelledRef?.current || epoch !== sessionEpochRef.current) return;
+    if (options?.cancelledRef?.current || epoch !== sessionEpochRef.current) return false;
 
     const seq = ++loadSeqRef.current;
     const quiet = options?.quiet === true;
@@ -74,6 +83,10 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
     setStatus("ready");
     if (loadedUserIdRef.current && loadedUserIdRef.current !== u.id) {
       loadedUserIdRef.current = null;
+      committedSeqRef.current = 0;
+      primaryRoleRef.current = null;
+      heldRolesRef.current = [];
+      clubNameRef.current = null;
       setPrimaryRole(null);
       setHeldRoles([]);
       setClubName(null);
@@ -82,10 +95,12 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       setRoleReady(false);
     }
 
+    inFlightLoadsRef.current += 1;
+    let profileOk = false;
+    let rolesOk = false;
     let nextPrimary: AppRole | null = null;
     let nextClub: string | null = null;
-    const heldSet = new Set<AppRole>(["normal_user"]);
-    let failed = false;
+    const roleRows: AppRole[] = [];
 
     try {
       const [profileRes, rolesRes] = await Promise.all([
@@ -93,49 +108,72 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
         supabase.from("user_roles").select("role").eq("user_id", u.id),
       ]);
 
-      if (profileRes.error || rolesRes.error) {
-        failed = true;
-      } else {
+      if (!profileRes.error) {
+        profileOk = true;
         if (profileRes.data) {
-          if (isAppRole(profileRes.data.role)) {
-            nextPrimary = profileRes.data.role;
-            heldSet.add(profileRes.data.role);
-          }
+          if (isAppRole(profileRes.data.role)) nextPrimary = profileRes.data.role;
           if (typeof profileRes.data.club_name === "string" && profileRes.data.club_name.trim()) {
             nextClub = profileRes.data.club_name.trim();
           }
         }
+      }
 
-        if (Array.isArray(rolesRes.data)) {
-          for (const row of rolesRes.data) {
-            if (isAppRole(row.role)) heldSet.add(row.role);
-          }
+      if (!rolesRes.error && Array.isArray(rolesRes.data)) {
+        rolesOk = true;
+        for (const row of rolesRes.data) {
+          if (isAppRole(row.role)) roleRows.push(row.role);
         }
       }
     } catch {
-      failed = true;
+      profileOk = false;
+      rolesOk = false;
+    } finally {
+      inFlightLoadsRef.current = Math.max(0, inFlightLoadsRef.current - 1);
     }
 
-    if (options?.cancelledRef?.current) return;
-    if (epoch !== sessionEpochRef.current || seq !== loadSeqRef.current) return;
+    if (options?.cancelledRef?.current || epoch !== sessionEpochRef.current) return false;
+    if (seq < committedSeqRef.current) return loadedUserIdRef.current === u.id && rolesOk;
 
-    if (failed) {
-      if (loadedUserIdRef.current === u.id) {
+    const loadedSameUser = loadedUserIdRef.current === u.id;
+    if (!profileOk && !rolesOk) {
+      if (inFlightLoadsRef.current > 0) return false;
+      if (loadedSameUser) {
         setRoleReady(true);
-        return;
+        return false;
       }
+      if (seq !== loadSeqRef.current) return false;
+      primaryRoleRef.current = null;
+      heldRolesRef.current = ["normal_user"];
+      clubNameRef.current = null;
       setPrimaryRole(null);
       setHeldRoles(["normal_user"]);
       setClubName(null);
       setRoleReady(true);
-      return;
+      return false;
     }
 
-    setPrimaryRole(nextPrimary);
-    setHeldRoles(Array.from(heldSet));
-    setClubName(nextClub);
+    const heldSet = new Set<AppRole>(["normal_user"]);
+    if (rolesOk) {
+      for (const role of roleRows) heldSet.add(role);
+    } else if (loadedSameUser) {
+      for (const role of heldRolesRef.current) heldSet.add(role);
+    }
+    if (profileOk && nextPrimary) heldSet.add(nextPrimary);
+    else if (!profileOk && loadedSameUser && primaryRoleRef.current) heldSet.add(primaryRoleRef.current);
+
+    const committedPrimary = profileOk ? nextPrimary : primaryRoleRef.current;
+    const committedClub = profileOk ? nextClub : clubNameRef.current;
+    const committedHeld = Array.from(heldSet);
+    primaryRoleRef.current = committedPrimary;
+    heldRolesRef.current = committedHeld;
+    clubNameRef.current = committedClub;
+    setPrimaryRole(committedPrimary);
+    setHeldRoles(committedHeld);
+    setClubName(committedClub);
     setRoleReady(true);
     loadedUserIdRef.current = u.id;
+    committedSeqRef.current = seq;
+    return rolesOk;
   }, []);
 
   useEffect(() => {
@@ -214,9 +252,9 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
   const refreshAccount = useCallback(async () => {
     const current = userRef.current;
-    if (!current) return;
+    if (!current) return false;
     const epoch = sessionEpochRef.current;
-    await loadRolesForUser(current, { quiet: true, epoch });
+    return loadRolesForUser(current, { quiet: true, epoch });
   }, [loadRolesForUser]);
 
   const signIn = useCallback(

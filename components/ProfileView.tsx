@@ -59,10 +59,14 @@ export function ProfileView() {
   const [applyRole, setApplyRole] = useState<ApplyableRole | null>(null);
   const [applyBusy, setApplyBusy] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
-  const approvalRefreshIds = useRef<Set<string>>(new Set());
+  const approvalRefreshAttempts = useRef<Map<string, number>>(new Map());
+  const approvalRefreshInFlight = useRef(false);
+  const [approvalRetryTick, setApprovalRetryTick] = useState(0);
 
   useEffect(() => {
-    approvalRefreshIds.current = new Set();
+    approvalRefreshAttempts.current = new Map();
+    approvalRefreshInFlight.current = false;
+    setTab("account");
   }, [user?.id]);
 
   useEffect(() => {
@@ -94,22 +98,26 @@ export function ProfileView() {
       (row) =>
         row.status === "approved" &&
         !heldRoles.includes(row.requested_role) &&
-        !approvalRefreshIds.current.has(row.id),
+        (approvalRefreshAttempts.current.get(row.id) ?? 0) < 3,
     );
-    if (missingApproved.length > 0) {
-      for (const row of missingApproved) approvalRefreshIds.current.add(row.id);
-      void refreshAccount();
+    if (missingApproved.length === 0 || approvalRefreshInFlight.current) return;
+    approvalRefreshInFlight.current = true;
+    for (const row of missingApproved) {
+      approvalRefreshAttempts.current.set(row.id, (approvalRefreshAttempts.current.get(row.id) ?? 0) + 1);
     }
+    void refreshAccount().then((ok) => {
+      approvalRefreshInFlight.current = false;
+      if (ok) {
+        for (const row of missingApproved) approvalRefreshAttempts.current.set(row.id, 3);
+        return;
+      }
+      setApprovalRetryTick((tick) => tick + 1);
+    });
   }, [heldRoles, refreshAccount, t, user]);
 
   useEffect(() => {
     void loadApplications();
-  }, [loadApplications]);
-
-  useEffect(() => {
-    if (!user) return;
-    void refreshAccount();
-  }, [refreshAccount, user]);
+  }, [approvalRetryTick, loadApplications]);
 
   const chips = useMemo(
     () => heldAccountRoles(heldRoles, isSuperuser),
@@ -124,6 +132,9 @@ export function ProfileView() {
     if (!roleReady) return;
     if (tab !== "account" && !extraTabs.includes(tab)) setTab("account");
   }, [extraTabs, roleReady, tab]);
+
+  const activeTab: ProfileTab =
+    tab !== "account" && roleReady && extraTabs.includes(tab) ? tab : "account";
 
   const unheldApplyRoles = useMemo(() => {
     if (!roleReady || isSuperuser) return [] as ApplyableRole[];
@@ -270,14 +281,14 @@ export function ProfileView() {
           {extraTabs.length > 0 ? (
             <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label={t("profile.tabsAria")}>
               <TabButton
-                active={tab === "account"}
+                active={activeTab === "account"}
                 onClick={() => setTab("account")}
                 label={t("profile.tabAccount")}
               />
               {extraTabs.map((role) => (
                 <TabButton
                   key={role}
-                  active={tab === role}
+                  active={activeTab === role}
                   onClick={() => setTab(role)}
                   label={getRoleMeta(role).label}
                 />
@@ -286,7 +297,7 @@ export function ProfileView() {
           ) : null}
 
           <section className="mt-4 rounded-2xl border border-[#1E293B] bg-[#0F172A] p-5 sm:p-6 text-slate-100">
-            {tab === "account" ? (
+            {activeTab === "account" ? (
               <div>
                 <h2 className="m-0 text-base font-bold text-white">{t("profile.tabAccount")}</h2>
                 <dl className="mt-4 grid gap-3">
@@ -311,14 +322,14 @@ export function ProfileView() {
                   {t("auth.signOut")}
                 </button>
               </div>
-            ) : tab === "superuser" ? (
+            ) : activeTab === "superuser" ? (
               <SuperuserReviewPanel
                 onReviewed={() => {
                   void refreshAccount();
                 }}
               />
             ) : (
-              <RoleTools tab={tab} />
+              <RoleTools tab={activeTab} />
             )}
           </section>
 
