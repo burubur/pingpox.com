@@ -29,6 +29,12 @@ interface RoleLoadOptions {
   epoch?: number;
 }
 
+interface InFlightRoleLoad {
+  seq: number;
+  epoch: number;
+  cancelledRef?: { current: boolean };
+}
+
 const ActiveRoleContext = createContext<ActiveRoleContextValue | null>(null);
 
 export function ActiveRoleProvider({ children }: { children: React.ReactNode }) {
@@ -43,7 +49,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
   const sessionEpochRef = useRef(0);
   const loadSeqRef = useRef(0);
   const committedSeqRef = useRef(0);
-  const inFlightLoadsRef = useRef(0);
+  const inFlightLoadsRef = useRef<InFlightRoleLoad[]>([]);
   const loadedUserIdRef = useRef<string | null>(null);
   const userRef = useRef<User | null>(null);
   const primaryRoleRef = useRef<AppRole | null>(null);
@@ -95,7 +101,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       setRoleReady(false);
     }
 
-    inFlightLoadsRef.current += 1;
+    inFlightLoadsRef.current.push({ seq, epoch, cancelledRef: options?.cancelledRef });
     let profileOk = false;
     let rolesOk = false;
     let nextPrimary: AppRole | null = null;
@@ -128,20 +134,39 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       profileOk = false;
       rolesOk = false;
     } finally {
-      inFlightLoadsRef.current = Math.max(0, inFlightLoadsRef.current - 1);
+      inFlightLoadsRef.current = inFlightLoadsRef.current.filter((load) => load.seq !== seq);
     }
 
-    if (options?.cancelledRef?.current || epoch !== sessionEpochRef.current) return false;
+    if (options?.cancelledRef?.current || epoch !== sessionEpochRef.current) {
+      const current = userRef.current;
+      const currentLoadRunning = inFlightLoadsRef.current.some(
+        (load) => load.epoch === sessionEpochRef.current && !load.cancelledRef?.current,
+      );
+      if (current && loadedUserIdRef.current !== current.id && !currentLoadRunning) {
+        primaryRoleRef.current = null;
+        heldRolesRef.current = ["normal_user"];
+        clubNameRef.current = null;
+        setPrimaryRole(null);
+        setHeldRoles(["normal_user"]);
+        setClubName(null);
+        setRoleReady(true);
+      }
+      return false;
+    }
     if (seq < committedSeqRef.current) return loadedUserIdRef.current === u.id && rolesOk;
 
     const loadedSameUser = loadedUserIdRef.current === u.id;
     if (!profileOk && !rolesOk) {
-      if (inFlightLoadsRef.current > 0) return false;
+      const waitingForCurrentLoad = inFlightLoadsRef.current.some(
+        (load) =>
+          load.epoch === sessionEpochRef.current &&
+          !load.cancelledRef?.current,
+      );
+      if (waitingForCurrentLoad) return false;
       if (loadedSameUser) {
         setRoleReady(true);
         return false;
       }
-      if (seq !== loadSeqRef.current) return false;
       primaryRoleRef.current = null;
       heldRolesRef.current = ["normal_user"];
       clubNameRef.current = null;
