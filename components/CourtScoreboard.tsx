@@ -73,6 +73,11 @@ export default function CourtScoreboard({
   /** Bumps the score digits after a point, minus, undo, or reset. `n` retriggers the animation. */
   const [pulse, setPulse] = useState<{ sides: readonly Side[]; n: number } | null>(null);
   const bump = (sides: readonly Side[]) => setPulse({ sides, n: Date.now() });
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
   const adopt = (v: SharedScore) => {
     setState((prev) => {
       if (v.rev < prev.rev) return prev;

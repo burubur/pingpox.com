@@ -83,17 +83,18 @@ export function readAllShared(courts: readonly number[]): Record<number, SharedS
 
 /**
  * Overlay a stored referee score onto a table snapshot. Used by /meja and the live grid.
- * A warmup table that has started scoring is shown as live.
+ * A warmup table that has not started scoring keeps its empty points (`null` / "–").
+ * Status stays as the board recorded it, so a warmup clock is not relabeled as match time.
  */
 export function overlayCourtScore<T extends Court>(table: T, shared: SharedScore | null | undefined): T {
   if (!shared) return table;
   const started =
     shared.snap.done.length > 0 || shared.snap.points[0] > 0 || shared.snap.points[1] > 0;
+  if (table.status === "warmup" && !started) return table;
   return {
     ...table,
     history: shared.snap.done.map(([a, b]): [number, number] => [a, b]),
     points: [shared.snap.points[0], shared.snap.points[1]],
-    status: table.status === "warmup" && started ? "live" : table.status,
   };
 }
 

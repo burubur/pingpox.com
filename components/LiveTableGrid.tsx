@@ -36,7 +36,7 @@ export default function LiveTableGrid({ data }: { data: CourtBoardData }) {
           </h2>
           <span className="badge b-sample">{t("ct.sampleBadge")}</span>
         </div>
-        <p className="lt-note">{scoreboardOn ? t("lt.noteLive") : t("lt.note")}</p>
+        <p className="lt-note">{scoreboardOn ? t("lt.noteLive") : t("lt.noteOff")}</p>
         <ul className="lt-grid">
           {data.tables.map((raw) => {
             const table = scoreboardOn ? overlayCourtScore(raw, liveScores[raw.id]) : raw;
@@ -66,7 +66,7 @@ export default function LiveTableGrid({ data }: { data: CourtBoardData }) {
                       ) : (
                         <span className="lt-score lt-score-none">–</span>
                       )}
-                      {table.status === "live" ? (
+                      {table.status === "live" || table.history.length > 0 ? (
                         <span className="lt-sets">
                           {t("sb.setsWord")} {sa}–{sb}
                         </span>
