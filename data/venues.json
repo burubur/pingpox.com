@@ -1,0 +1,72 @@
+{
+  "updated_at": "2026-12-26T00:00:00+07:00",
+  "source_note": "Sample training venues for layout preview. Public tournament venues are listed from tournaments.json. No phone numbers or personal contacts.",
+  "venues": [
+    {
+      "id": "contoh-hall-latihan-jakarta",
+      "name": "[CONTOH] Hall Latihan PingpoX Jakarta",
+      "kind": "training",
+      "city": "Jakarta Selatan",
+      "province": "DKI Jakarta",
+      "address": "Jl. Contoh No. 1",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    },
+    {
+      "id": "contoh-arena-latihan-bandung",
+      "name": "[CONTOH] Arena Latihan Bandung",
+      "kind": "training",
+      "city": "Bandung",
+      "province": "Jawa Barat",
+      "address": "Jl. Contoh No. 8",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    },
+    {
+      "id": "contoh-gor-latihan-surabaya",
+      "name": "[CONTOH] GOR Latihan Surabaya",
+      "kind": "training",
+      "city": "Surabaya",
+      "province": "Jawa Timur",
+      "address": "Jl. Contoh No. 12",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    },
+    {
+      "id": "contoh-klub-latihan-yogyakarta",
+      "name": "[CONTOH] Klub Latihan Yogyakarta",
+      "kind": "training",
+      "city": "Yogyakarta",
+      "province": "DI Yogyakarta",
+      "address": "Jl. Contoh No. 5",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    },
+    {
+      "id": "contoh-meja-latihan-medan",
+      "name": "[CONTOH] Meja Latihan Medan",
+      "kind": "training",
+      "city": "Medan",
+      "province": "Sumatera Utara",
+      "address": "Jl. Contoh No. 3",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    },
+    {
+      "id": "contoh-studio-latihan-makassar",
+      "name": "[CONTOH] Studio Latihan Makassar",
+      "kind": "training",
+      "city": "Makassar",
+      "province": "Sulawesi Selatan",
+      "address": "Jl. Contoh No. 9",
+      "notes": "Entri contoh untuk pratinjau direktori lokasi latihan. Bukan venue sungguhan.",
+      "source_urls": ["https://example.com"],
+      "sample": true
+    }
+  ]
+}

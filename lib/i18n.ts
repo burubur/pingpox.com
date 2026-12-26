@@ -90,6 +90,10 @@ const id = {
   "foot.packagesEval": "Paket & evaluasi",
   "foot.registration": "Pendaftaran",
   "foot.openRegistration": "Pendaftaran dibuka",
+  "foot.locations": "Lokasi",
+  "foot.venues": "Lokasi latihan & venue",
+  "foot.about": "Tentang",
+  "foot.aboutSite": "Tentang PingpoX",
   "foot.news": "Berita",
   "foot.upcoming": "Mendatang",
   "foot.noUpcoming": "Belum ada turnamen mendatang di jadwal ini.",
@@ -696,6 +700,67 @@ const id = {
   "mm.dv.removed": "Divisi {name} dihapus.",
   "mm.dv.registerInto": "Didaftarkan ke divisi:",
   "mm.inDivision": "Sudah di divisi ini",
+
+  // Locations / venues
+  "venues.kicker": "Latihan & venue",
+  "venues.title": "Lokasi",
+  "venues.count": "{n} lokasi",
+  "venues.search": "Cari lokasi",
+  "venues.searchPlaceholder": "Cari nama venue, kota, atau turnamen…",
+  "venues.filters": "Filter lokasi",
+  "venues.city": "Kota",
+  "venues.cityAll": "Semua kota",
+  "venues.cityNa": "Kota belum diumumkan",
+  "venues.intro":
+    "Direktori lokasi latihan dan venue turnamen tenis meja. Cari nama atau saring menurut kota. Hanya info publik yang ditampilkan.",
+  "venues.sampleBold": "Contoh data / sample.",
+  "venues.sampleText":
+    " Entri bertanda contoh hanya untuk pratinjau tampilan, bukan lokasi latihan sungguhan.",
+  "venues.publicBold": "Venue turnamen dari sumber publik.",
+  "venues.publicText":
+    " Nama venue diambil dari jadwal turnamen yang sudah dipublikasikan. Konfirmasi ke panitia sebelum datang.",
+  "venues.publicBadge": "Sumber publik",
+  "venues.kindTraining": "Lokasi latihan",
+  "venues.kindTournament": "Venue turnamen",
+  "venues.addressNa": "Alamat belum diumumkan",
+  "venues.usedBy": "Dipakai untuk",
+  "venues.emptyTitle": "Direktori lokasi segera hadir",
+  "venues.emptyText": "Lokasi latihan dan venue akan ditampilkan di sini setelah data publik tersedia.",
+  "venues.noMatchTitle": "Tidak ada lokasi yang cocok",
+  "venues.noMatchText": "Coba kata kunci atau kota yang lain.",
+  "venues.reset": "Reset filter",
+  "venues.privacy": "Direktori ini tidak menampilkan nomor telepon, email pribadi, atau kontak perorangan.",
+
+  // About
+  "about.kicker": "PingpoX",
+  "about.title": "Tentang",
+  "about.leadTitle": "Platform tenis meja Indonesia",
+  "about.lead":
+    "PingpoX mengumpulkan jadwal turnamen tenis meja di Indonesia dari sumber publik, lalu menampilkannya dalam daftar, kalender, dan halaman detail.",
+  "about.leadMore":
+    "Situs ini juga merangkai latihan, lokasi venue, dan kabar komunitas. Pengunjung dapat memakai halaman publik tanpa masuk akun.",
+  "about.pillarsTitle": "Yang ada di situs ini",
+  "about.tournamentsTitle": "Turnamen",
+  "about.tournamentsText":
+    "Jadwal, kalender, pendaftaran yang dibuka, hasil, peringkat, dan siaran langsung. Pendaftaran dan pembayaran dilakukan lewat organizer, bukan di situs ini.",
+  "about.tournamentsCta": "Lihat jadwal",
+  "about.coachingTitle": "Latihan",
+  "about.coachingText":
+    "Paket kursus dan evaluasi pemain akan diumumkan di halaman kursus. Pemesanan, jika tersedia, dilakukan lewat kontak yang dicantumkan.",
+  "about.coachingCta": "Lihat kursus",
+  "about.venuesTitle": "Venue",
+  "about.venuesText":
+    "Direktori lokasi latihan dan venue turnamen, dengan pencarian dan filter kota. Entri contoh ditandai jelas, dan kontak pribadi tidak ditampilkan.",
+  "about.venuesCta": "Lihat lokasi",
+  "about.communityTitle": "Komunitas",
+  "about.communityText":
+    "Direktori pemain, berita, dan info event membantu pemain, pelatih, dan penonton mengikuti tenis meja di berbagai kota.",
+  "about.communityCta": "Lihat pemain",
+  "about.dataTitle": "Data dan privasi",
+  "about.dataText":
+    "Info turnamen dikumpulkan dari sumber publik. Detail bisa berubah, jadi konfirmasi ke panitia sebelum mendaftar atau datang.",
+  "about.privacyText":
+    "Situs ini tidak menampilkan nomor telepon pribadi atau kontak perorangan. Nama, foto, dan kontak pemain hanya muncul jika ada sumber publik yang disetujui.",
 } as const;
 
 export type MessageKey = keyof typeof id;
@@ -754,6 +819,10 @@ const en: Record<MessageKey, string> = {
   "foot.packagesEval": "Packages & evaluation",
   "foot.registration": "Registration",
   "foot.openRegistration": "Open registration",
+  "foot.locations": "Locations",
+  "foot.venues": "Training locations & venues",
+  "foot.about": "About",
+  "foot.aboutSite": "About PingpoX",
   "foot.news": "News",
   "foot.upcoming": "Upcoming",
   "foot.noUpcoming": "No upcoming tournaments in this schedule yet.",
@@ -1350,6 +1419,65 @@ const en: Record<MessageKey, string> = {
   "mm.dv.removed": "Division {name} removed.",
   "mm.dv.registerInto": "Registering into division:",
   "mm.inDivision": "In this division",
+
+  "venues.kicker": "Training & venues",
+  "venues.title": "Locations",
+  "venues.count": "{n} locations",
+  "venues.search": "Search locations",
+  "venues.searchPlaceholder": "Search venue name, city, or tournament…",
+  "venues.filters": "Location filters",
+  "venues.city": "City",
+  "venues.cityAll": "All cities",
+  "venues.cityNa": "City not announced",
+  "venues.intro":
+    "A directory of table tennis training locations and tournament venues. Search by name or filter by city. Only public information is shown.",
+  "venues.sampleBold": "Sample data.",
+  "venues.sampleText":
+    " Entries marked as samples are only for previewing the layout, not real training locations.",
+  "venues.publicBold": "Tournament venues from public sources.",
+  "venues.publicText":
+    " Venue names come from the published tournament schedule. Confirm with the organizer before you go.",
+  "venues.publicBadge": "Public source",
+  "venues.kindTraining": "Training location",
+  "venues.kindTournament": "Tournament venue",
+  "venues.addressNa": "Address not announced",
+  "venues.usedBy": "Used for",
+  "venues.emptyTitle": "Location directory coming soon",
+  "venues.emptyText": "Training locations and venues will appear here once public data is available.",
+  "venues.noMatchTitle": "No matching locations",
+  "venues.noMatchText": "Try another keyword or city.",
+  "venues.reset": "Reset filters",
+  "venues.privacy": "This directory does not show phone numbers, personal emails, or individual contacts.",
+
+  "about.kicker": "PingpoX",
+  "about.title": "About",
+  "about.leadTitle": "Indonesia's table tennis platform",
+  "about.lead":
+    "PingpoX collects table tennis tournament schedules in Indonesia from public sources and presents them as a list, a calendar, and detail pages.",
+  "about.leadMore":
+    "The site also brings together training, venue locations, and community updates. Public pages can be used without signing in.",
+  "about.pillarsTitle": "What this site covers",
+  "about.tournamentsTitle": "Tournaments",
+  "about.tournamentsText":
+    "Schedule, calendar, open registration, results, rankings, and live streams. Registration and payment go through the organizer, not this site.",
+  "about.tournamentsCta": "View schedule",
+  "about.coachingTitle": "Coaching",
+  "about.coachingText":
+    "Course packages and player evaluation will be announced on the courses page. Booking, when available, goes through the listed contact.",
+  "about.coachingCta": "View courses",
+  "about.venuesTitle": "Venues",
+  "about.venuesText":
+    "A directory of training locations and tournament venues, with search and a city filter. Sample entries are clearly labelled, and personal contacts are not shown.",
+  "about.venuesCta": "View locations",
+  "about.communityTitle": "Community",
+  "about.communityText":
+    "The player directory, news, and event info help players, coaches, and spectators follow table tennis across cities.",
+  "about.communityCta": "View players",
+  "about.dataTitle": "Data and privacy",
+  "about.dataText":
+    "Tournament information is collected from public sources. Details may change, so confirm with the organizer before you register or travel.",
+  "about.privacyText":
+    "This site does not show personal phone numbers or individual contacts. Player names, photos, and contacts appear only when an approved public source exists.",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { id, en };
