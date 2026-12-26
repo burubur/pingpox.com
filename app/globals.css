@@ -579,6 +579,7 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 
 /* ---------- referee scoreboard (/meja/[court]/skor) ---------- */
 .ct-score-link{width:100%}
+html:has(.sb-shell),body:has(.sb-shell){background:#0b1220}
 .sb-shell{background:#0b1220;color:#fff;min-height:calc(100dvh - 60px);padding-bottom:12px}
 .sb{max-width:520px;margin:0 auto;padding:12px 12px 28px;display:grid;gap:10px;color:#fff}
 .sb p{margin:0}
@@ -612,12 +613,14 @@ footer a:focus-visible{outline:2px solid var(--hot2);outline-offset:3px}
 .is-b .sb-av{background:#be123c}
 .sb-name{min-width:0;font-weight:700;font-size:16px;overflow-wrap:anywhere;color:#fff}
 .sb-pts{font-family:var(--cond);font-weight:800;font-size:88px;line-height:1;text-align:center;font-variant-numeric:tabular-nums;color:#fff}
-.sb-pts.is-bump{animation:sb-bump .28s ease-out,sb-flash .45s ease-out}
+.sb-pts.is-bump{animation:sb-bump .42s ease-out,sb-flash .6s ease-out}
+.sb-pad:has(.sb-pts.is-bump){animation:sb-pad-flash .6s ease-out}
 .sb-games{text-align:center;font-family:var(--cond);font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;color:#fff}
 .sb-games .lbl{font-family:inherit;font-weight:600;font-size:13px;color:#d7dae2}
-@keyframes sb-bump{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
-@keyframes sb-flash{0%{color:#fdba74}100%{color:#fff}}
-@media(prefers-reduced-motion:reduce){.sb-pts.is-bump{animation:none;color:#fdba74}}
+@keyframes sb-bump{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes sb-flash{0%{color:#f97316}100%{color:#fff}}
+@keyframes sb-pad-flash{0%{box-shadow:0 0 0 2px #f97316}100%{box-shadow:0 0 0 2px #111a2e}}
+@media(prefers-reduced-motion:reduce){.sb-pts.is-bump{animation:none;color:#fdba74}.sb-pad:has(.sb-pts.is-bump){animation:none}}
 .sb-plus{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-height:150px;padding:8px;border:0;border-radius:16px;color:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,0,0,.1);box-shadow:0 4px 0 rgba(0,0,0,.28);transition:transform .08s}
 .sb-plus:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
 .is-a .sb-plus{background:#c2410c}
