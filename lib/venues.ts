@@ -15,7 +15,10 @@ export type Venue = {
   province: string | null;
   address: string | null;
   notes: string | null;
+  /** Absolute http(s) source URLs only. */
   sources: string[];
+  /** Non-web source notes, such as community text. Shown as plain text, never as a link. */
+  sourceNotes: string[];
   sample: boolean;
   tournamentName: string | null;
   tournamentHref: string | null;
@@ -43,16 +46,22 @@ function publicText(value: unknown): string | null {
   return text;
 }
 
-function publicSources(value: unknown): string[] {
+function splitSources(value: unknown): { sources: string[]; sourceNotes: string[] } {
   const items = Array.isArray(value) ? value : [value];
-  const urls: string[] = [];
+  const sources: string[] = [];
+  const sourceNotes: string[] = [];
   for (const item of items) {
     const raw = str(item);
     if (!raw) continue;
     const href = safeUrl(raw);
-    if (href && !urls.includes(href)) urls.push(href);
+    if (href) {
+      if (!sources.includes(href)) sources.push(href);
+      continue;
+    }
+    const note = publicText(raw);
+    if (note && !sourceNotes.includes(note)) sourceNotes.push(note);
   }
-  return urls;
+  return { sources, sourceNotes };
 }
 
 function slug(value: string): string {
@@ -99,7 +108,7 @@ function fromFile(raw: unknown): Venue[] {
       province: publicText(row.province),
       address: publicText(row.address),
       notes: publicText(row.notes),
-      sources: publicSources(row.source_urls),
+      ...splitSources(row.source_urls),
       sample: row.sample === true,
       tournamentName: null,
       tournamentHref: null,
@@ -121,7 +130,7 @@ function fromTournament(t: Tournament): Venue | null {
     province: publicText(t.province),
     address: null,
     notes: null,
-    sources: t.sources.map((source) => safeUrl(source)).filter((href): href is string => !!href),
+    ...splitSources(t.sources),
     sample: false,
     tournamentName: publicText(t.name),
     tournamentHref: eventHref(t),

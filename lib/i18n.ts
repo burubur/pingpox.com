@@ -720,6 +720,7 @@ const id = {
   "venues.publicText":
     " Nama venue diambil dari jadwal turnamen yang sudah dipublikasikan. Konfirmasi ke panitia sebelum datang.",
   "venues.publicBadge": "Sumber publik",
+  "venues.communityBadge": "Info komunitas",
   "venues.kindTraining": "Lokasi latihan",
   "venues.kindTournament": "Venue turnamen",
   "venues.addressNa": "Alamat belum diumumkan",
@@ -1438,6 +1439,7 @@ const en: Record<MessageKey, string> = {
   "venues.publicText":
     " Venue names come from the published tournament schedule. Confirm with the organizer before you go.",
   "venues.publicBadge": "Public source",
+  "venues.communityBadge": "Community info",
   "venues.kindTraining": "Training location",
   "venues.kindTournament": "Tournament venue",
   "venues.addressNa": "Address not announced",

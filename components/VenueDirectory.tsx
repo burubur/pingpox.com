@@ -37,7 +37,7 @@ export function VenueDirectory({ venues }: { venues: Venue[] }) {
   const filtered = query !== "" || city !== "";
   const noSource = venues.length === 0;
   const hasSample = venues.some((venue) => venue.sample);
-  const hasPublic = venues.some((venue) => !venue.sample);
+  const hasPublic = venues.some((venue) => !venue.sample && venue.sources.length > 0);
 
   return (
     <div className="hub" id="lokasi">
@@ -134,7 +134,12 @@ export function VenueDirectory({ venues }: { venues: Venue[] }) {
                     <p className="lbl">{venue.kind === "training" ? t("venues.kindTraining") : t("venues.kindTournament")}</p>
                     <div className="chipsrow">
                       {venue.sample ? <span className="badge b-sample">{t("common.sample")}</span> : null}
-                      {!venue.sample ? <span className="badge b-conf">{t("venues.publicBadge")}</span> : null}
+                      {!venue.sample && venue.sources.length > 0 ? (
+                        <span className="badge b-conf">{t("venues.publicBadge")}</span>
+                      ) : null}
+                      {!venue.sample && venue.sources.length === 0 ? (
+                        <span className="badge b-unconf">{t("venues.communityBadge")}</span>
+                      ) : null}
                     </div>
                   </div>
                   <h2 className="venue-name">{venue.name}</h2>
@@ -156,9 +161,13 @@ export function VenueDirectory({ venues }: { venues: Venue[] }) {
                         </a>
                       ))}
                     </p>
-                  ) : (
+                  ) : null}
+                  {venue.sourceNotes.length > 0 ? (
+                    <p className="venue-meta">{venue.sourceNotes.join(" · ")}</p>
+                  ) : null}
+                  {venue.sources.length === 0 && venue.sourceNotes.length === 0 ? (
                     <p className="venue-meta">{t("common.sourceMissing")}</p>
-                  )}
+                  ) : null}
                 </article>
               </li>
             ))}
