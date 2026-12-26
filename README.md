@@ -14,6 +14,7 @@ Tournament pages are generated at build time from **`data/tournaments.json`**. T
 - **`/pemain`**: player directory with search and gender, province, and category filters. With an empty `players.json` it shows "Data pemain segera hadir".
 - **`/kursus`**: course packages and player evaluation from `data/courses.json` (empty packages and "segera hadir" until details are supplied; booking by contact only, no online payment).
 - **`/hasil`**: tournament match results from `data/results.json` (empty matches and "segera hadir" until official results are supplied).
+- **`/undian`**: public Draw & Bracket page. Pick a tournament and division (`?turnamen=…&divisi=…&bagian=kualifikasi|utama`). Qualification Draw (pools / grup) and Main Draw (knockout bracket) are separate tabs. Data comes from **`data/draws.json`**. Tournaments without a published draw show an empty state. A clearly labelled sample draw is included so the layout can be previewed. No login is required.
 - **`/meja`**: event-ops table board (design preview): a card per table with status, category/round, players, live game score and set count, umpire and elapsed time, a summary bar, status and category filters, and the "Antrian pertandingan" queue with a local-only "Tugaskan ke meja" button. It reads **`data/courts-sample.json`**, clearly labelled "Data contoh"; there is no backend yet and nothing is saved.
 - **`/pemain/<id>`**: one page per player id in `data/players.json` (header, stats, Hasil terkini, Riwayat turnamen). Unknown ids return "Pemain tidak ditemukan".
 
@@ -39,9 +40,11 @@ components/LiveList.tsx        /live page body
 lib/youtube.ts                 YouTube id parsing and embed URLs
 components/EventParts.tsx      badges, deadline flags, dates, category grid
 lib/data.ts                    reads and validates data/tournaments.json (build time only)
+lib/draws.ts                   reads and validates data/draws.json (static import)
 lib/tournament.ts              types, normalization, date helpers
 data/tournaments.json          tournament data
 data/players.json              player directory (empty array until approved)
+data/draws.json                published qualification and main draws (plus a labelled sample)
 ```
 
 ## Develop
@@ -151,7 +154,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 | [#88 Authentication & Accounts](https://github.com/burubur/pingpox.com/issues/88) | Google sign-in, account types, roles and access, profile, notifications, superadmin | **In progress.** Live: Google sign-in and `/profil` (#41), hardcoded owner superuser, Normal User and Guest account types (#95), multi-role accounts with the active role switcher (#96). Next: role application flow on `/profil` (#97). Also open: #81, #51, #52, #69. `/notifikasi` is still a coming-soon page. |
 | [#89 Multi-tenancy & Organizations](https://github.com/burubur/pingpox.com/issues/89) | Organization-scoped multi-tenant organizers, shared Match Management data across devices, event admin user management | **Queued.** Open: #49, #80, #83. |
 | [#90 Tournament Management](https://github.com/burubur/pingpox.com/issues/90) | Module spec, participant lists, on-site registration and payments, poster templates, announcements, timelines, staffing, event types, replicable templates, data intake checklist | **Queued.** The `/kelola` Match Management trial (registration, player database, Excel/CSV import, divisions, seeding, draw) is live as a trial with data kept in the browser. `/pendaftaran` and `/poster` are live; `/peserta` is still coming soon. Open: #36, #40, #50, #53–#60, #82. |
-| [#91 Match Scoring & Brackets](https://github.com/burubur/pingpox.com/issues/91) | Result entry and standings, public Draw & Bracket, match schedule and table assignment, bracket controls, `/meja` board, referee scoreboard with live sync, automatic table allocation, live streams per table | **Queued.** Trial pages are live: `/meja` (example data), referee scoreboard and spectator view (same browser only), YouTube live/video per tournament. `/undian` is still coming soon. Open: #77, #78, #79, #84, #34, #35, #85, #86. |
+| [#91 Match Scoring & Brackets](https://github.com/burubur/pingpox.com/issues/91) | Result entry and standings, public Draw & Bracket, match schedule and table assignment, bracket controls, `/meja` board, referee scoreboard with live sync, automatic table allocation, live streams per table | **In progress.** Public Draw & Bracket is live at `/undian` (#78): tournament and division pickers, Qualification Draw and Main Draw tabs, empty state when a draw is unpublished. Trial pages are live: `/meja` (example data), referee scoreboard and spectator view (same browser only), YouTube live/video per tournament. Open: #77, #79, #84, #34, #35, #85, #86. |
 | [#92 Public Pages, Profiles & Draw](https://github.com/burubur/pingpox.com/issues/92) | Rankings, results, player directory, news, How It Works guide, locations and About, partner video links | **Queued.** `/pemain`, `/hasil`, `/peringkat` and `/berita` exist but have no data yet. Open: #38, #70, #71, #75, #65, #66, #67. |
 | [#93 Venues, Booking, Coaching & Hardware](https://github.com/burubur/pingpox.com/issues/93) | Venue and court management, trainee and trainer booking, course packages, coach offerings, player evaluation, pricing, membership, ball robot prototype | **Queued.** `/kursus` is still coming soon. Open: #61–#64, #39, #87, #68, #72, #73, #74. |
 | [#94 Infrastructure, Data & DevOps](https://github.com/burubur/pingpox.com/issues/94) | Staging environment, contributor setup and merge rules, decision on stale issues #1–#3 | **Queued.** Open: #76, #37, #33, #1–#3. |
