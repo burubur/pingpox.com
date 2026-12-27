@@ -23,9 +23,11 @@ const ghostBtnClass =
 export function AuthPanel({
   configured,
   signInFailed,
+  authError,
 }: {
   configured: boolean;
   signInFailed: boolean;
+  authError?: "link_expired_or_different_browser" | "recovery_link_expired" | null;
 }) {
   const { t } = useI18n();
   const { signIn, authBusy } = useActiveRole();
@@ -87,7 +89,7 @@ export function AuthPanel({
     try {
       if (mode === "forgot") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: authCallbackUrl(origin, "/profil?reset=1"),
+          redirectTo: authCallbackUrl(origin, "/profil", "recovery"),
         });
         if (resetError) {
           setError(t(authErrorKey(resetError)));
@@ -152,6 +154,12 @@ export function AuthPanel({
   return (
     <div className="text-left">
       {signInFailed ? <p className="mt-0 mb-3 text-center text-sm font-semibold text-red-300">{t("auth.error")}</p> : null}
+      {authError === "link_expired_or_different_browser" ? (
+        <p className="mt-0 mb-3 text-center text-sm font-semibold text-red-300">{t("auth.errLinkExpired")}</p>
+      ) : null}
+      {authError === "recovery_link_expired" ? (
+        <p className="mt-0 mb-3 text-center text-sm font-semibold text-red-300">{t("auth.resetFailed")}</p>
+      ) : null}
       {!configured ? <p className="mt-0 mb-3 text-center text-sm text-slate-400">{t("auth.unconfigured")}</p> : null}
 
       <button
@@ -306,11 +314,11 @@ function ModeTab({
 
 export function SetNewPasswordForm({
   configured,
-  hasSession,
+  recoveryReady,
   onDone,
 }: {
   configured: boolean;
-  hasSession: boolean;
+  recoveryReady: boolean;
   onDone: () => void;
 }) {
   const { t } = useI18n();
@@ -331,7 +339,7 @@ export function SetNewPasswordForm({
       setError(t("auth.unconfigured"));
       return;
     }
-    if (!hasSession) {
+    if (!recoveryReady) {
       setError(t("auth.resetNeedSession"));
       return;
     }
@@ -362,6 +370,11 @@ export function SetNewPasswordForm({
         return;
       }
       setDone(true);
+      try {
+        await fetch("/auth/recovery", { method: "POST" });
+      } catch {
+        // The password is already updated; cookie expiry still ends the recovery window.
+      }
       onDone();
     } catch {
       setError(t("auth.errGeneric"));
@@ -374,7 +387,7 @@ export function SetNewPasswordForm({
     <div className="text-left">
       <p className="mt-0 mb-4 text-sm text-slate-300">{t("auth.resetLead")}</p>
       {!configured ? <p className="mt-0 mb-3 text-sm text-slate-400">{t("auth.unconfigured")}</p> : null}
-      {!hasSession ? <p className="mt-0 mb-3 text-sm font-semibold text-red-300">{t("auth.resetNeedSession")}</p> : null}
+      {!recoveryReady ? <p className="mt-0 mb-3 text-sm font-semibold text-red-300">{t("auth.resetNeedSession")}</p> : null}
 
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
         <label className="flex flex-col gap-1.5" htmlFor={passwordId}>
@@ -388,7 +401,7 @@ export function SetNewPasswordForm({
             minLength={MIN_PASSWORD_LENGTH}
             required
             className={fieldClass}
-            disabled={busy || !configured || !hasSession}
+            disabled={busy || !configured || !recoveryReady}
           />
         </label>
         <label className="flex flex-col gap-1.5" htmlFor={confirmId}>
@@ -402,7 +415,7 @@ export function SetNewPasswordForm({
             minLength={MIN_PASSWORD_LENGTH}
             required
             className={fieldClass}
-            disabled={busy || !configured || !hasSession}
+            disabled={busy || !configured || !recoveryReady}
           />
         </label>
         {error ? (
@@ -415,7 +428,7 @@ export function SetNewPasswordForm({
             {t("auth.resetDone")}
           </p>
         ) : null}
-        <button type="submit" className={primaryBtnClass} disabled={busy || !configured || !hasSession}>
+        <button type="submit" className={primaryBtnClass} disabled={busy || !configured || !recoveryReady}>
           {busy ? t("auth.working") : t("auth.resetSubmit")}
         </button>
       </form>

@@ -8,8 +8,18 @@ export function isValidEmail(value: string): boolean {
   return EMAIL_RE.test(value.trim());
 }
 
-export function authCallbackUrl(origin: string, nextPath: string): string {
-  return `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
+export function authCallbackUrl(origin: string, nextPath: string, flow?: "recovery"): string {
+  const params = new URLSearchParams();
+  params.set("next", nextPath);
+  if (flow) params.set("flow", flow);
+  return `${origin}/auth/callback?${params.toString()}`;
+}
+
+export type AuthCallbackError = "link_expired_or_different_browser" | "recovery_link_expired";
+
+export function parseAuthCallbackError(value: string | null): AuthCallbackError | null {
+  if (value === "link_expired_or_different_browser" || value === "recovery_link_expired") return value;
+  return null;
 }
 
 type AuthErrorLike = {
@@ -68,9 +78,5 @@ export function authErrorKey(error: AuthErrorLike): MessageKey {
 export function isPasswordRecoveryLocation(search: string, hash: string): boolean {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   const hashParams = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
-  return (
-    params.get("reset") === "1" ||
-    params.get("type") === "recovery" ||
-    hashParams.get("type") === "recovery"
-  );
+  return params.get("reset") === "1" || params.get("type") === "recovery" || hashParams.get("type") === "recovery";
 }
