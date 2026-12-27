@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { avatarUrlFromUser, displayNameFromUser, initialsFromName } from "@/lib/auth";
 import {
+  isPasswordRecoveryLocation,
+  parseAuthCallbackError,
+  type AuthCallbackError,
+} from "@/lib/auth-errors";
+import {
   extraHeldTabs,
   heldAccountRoles,
   latestApplicationForRole,
@@ -14,7 +19,9 @@ import {
 } from "@/lib/role-applications";
 import { getRoleMeta, roleApplyHintKey, roleSummaryKey, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
+import { clearPasswordRecoveryCookie } from "@/lib/supabase/recovery-cookie";
 import { useActiveRole } from "./ActiveRoleProvider";
+import { AuthPanel, SetNewPasswordForm } from "./AuthPanel";
 import { useI18n } from "./I18nProvider";
 import { RoleApplyModal } from "./RoleApplyModal";
 import { SuperuserReviewPanel } from "./SuperuserReviewPanel";
@@ -36,7 +43,7 @@ const TOOLS: Record<Exclude<AppRole, "normal_user" | "guest">, { href: string; l
   trainee: [{ href: "/kursus", labelKey: "profile.toolCourses" }],
 };
 
-export function ProfileView() {
+export function ProfileView({ recoveryUserId = "" }: { recoveryUserId?: string }) {
   const { t } = useI18n();
   const {
     status,
@@ -47,11 +54,15 @@ export function ProfileView() {
     roleReady,
     isSuperuser,
     refreshAccount,
-    signIn,
     signOut,
     authBusy,
+    passwordRecovery,
+    clearPasswordRecovery,
   } = useActiveRole();
   const [signInFailed, setSignInFailed] = useState(false);
+  const [resetRequested, setResetRequested] = useState(false);
+  const [authError, setAuthError] = useState<AuthCallbackError | null>(null);
+  const [recoveryCookieUserId, setRecoveryCookieUserId] = useState(recoveryUserId);
   const [tab, setTab] = useState<ProfileTab>("account");
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [appsError, setAppsError] = useState<string | null>(null);
@@ -70,8 +81,34 @@ export function ProfileView() {
   }, [user?.id]);
 
   useEffect(() => {
-    setSignInFailed(new URLSearchParams(window.location.search).get("masuk") === "gagal");
+    const params = new URLSearchParams(window.location.search);
+    setSignInFailed(params.get("masuk") === "gagal");
+    setResetRequested(isPasswordRecoveryLocation(window.location.search, window.location.hash));
+    setAuthError(parseAuthCallbackError(params.get("auth_error")));
   }, []);
+
+  const clearRecoveryAfterNormalAuth = useCallback(() => {
+    setRecoveryCookieUserId("");
+    clearPasswordRecovery();
+  }, [clearPasswordRecovery]);
+
+  const finishRecovery = useCallback(async () => {
+    clearPasswordRecovery();
+    setResetRequested(false);
+    setRecoveryCookieUserId("");
+    await clearPasswordRecoveryCookie();
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("reset");
+      url.searchParams.delete("type");
+      url.searchParams.delete("masuk");
+      url.searchParams.delete("auth_error");
+      const search = url.searchParams.toString();
+      window.history.replaceState(window.history.state, "", `${url.pathname}${search ? `?${search}` : ""}`);
+    } catch {
+      // Ignore URL rewrite failures; the in-memory recovery flag is already cleared.
+    }
+  }, [clearPasswordRecovery]);
 
   const loadApplications = useCallback(async () => {
     if (!user) {
@@ -200,24 +237,56 @@ export function ProfileView() {
     );
   }
 
+  const recoveryCookieActive = Boolean(user?.id) && recoveryCookieUserId === user?.id;
+  const recoveryReady = Boolean(user) && (passwordRecovery || recoveryCookieActive);
+  const showResetUi =
+    recoveryReady || resetRequested || passwordRecovery || authError === "recovery_link_expired";
+
+  if (showResetUi) {
+    const resetBlocked = !recoveryReady;
+    return (
+      <main className="profil-page">
+        <div className="wrap">
+          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-slate-100">
+            <p className="m-0 text-center text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
+            <h1 className="mt-2 mb-3 text-center text-3xl font-extrabold text-white">{t("auth.resetTitle")}</h1>
+            {resetBlocked ? (
+              <p className="text-center text-sm font-semibold text-red-300">
+                {authError === "recovery_link_expired" ? t("auth.resetFailed") : t("auth.resetInvalid")}
+              </p>
+            ) : null}
+            <SetNewPasswordForm configured={configured} recoveryReady={recoveryReady} onDone={finishRecovery} />
+            {resetBlocked ? (
+              <p className="mt-4 mb-0 text-center">
+                <button
+                  type="button"
+                  className="border-0 bg-transparent p-0 text-sm font-semibold text-[#F97316] cursor-pointer"
+                  onClick={finishRecovery}
+                >
+                  {t("auth.backToSignIn")}
+                </button>
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <main className="profil-page">
         <div className="wrap">
-          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-center text-slate-100">
-            <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
-            <h1 className="mt-2 mb-3 text-3xl font-extrabold text-white">{t("profile.title")}</h1>
-            <p className="mt-0 mb-4 text-sm text-slate-300">{t("profile.lead")}</p>
-            {signInFailed ? <p className="text-sm font-semibold text-red-300">{t("auth.error")}</p> : null}
-            {!configured ? <p className="text-sm text-slate-400">{t("auth.unconfigured")}</p> : null}
-            <button
-              type="button"
-              className="min-h-[44px] rounded-xl border-0 bg-[#F97316] px-4 py-2.5 text-sm font-bold text-[#0B1120] cursor-pointer disabled:opacity-60"
-              onClick={() => void signIn("/profil")}
-              disabled={authBusy || !configured}
-            >
-              {authBusy ? t("auth.signingIn") : t("auth.signIn")}
-            </button>
+          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-slate-100">
+            <p className="m-0 text-center text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
+            <h1 className="mt-2 mb-3 text-center text-3xl font-extrabold text-white">{t("profile.title")}</h1>
+            <p className="mt-0 mb-4 text-center text-sm text-slate-300">{t("profile.lead")}</p>
+            <AuthPanel
+              configured={configured}
+              signInFailed={signInFailed}
+              authError={authError}
+              onAuthenticated={clearRecoveryAfterNormalAuth}
+            />
           </div>
         </div>
       </main>
@@ -231,6 +300,11 @@ export function ProfileView() {
     <main className="profil-page">
       <div className="wrap">
         <div className="mx-auto max-w-[880px]">
+          {authError === "link_expired_or_different_browser" ? (
+            <p className="mb-4 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-200">
+              {t("auth.errLinkExpired")}
+            </p>
+          ) : null}
           <section className="rounded-2xl border border-[#1E293B] bg-[#0F172A] p-5 sm:p-6 text-slate-100">
             <div className="flex items-start gap-4">
               {avatar ? (

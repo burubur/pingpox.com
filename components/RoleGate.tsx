@@ -12,7 +12,7 @@ export function RoleGate({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const { status, user, roleReady, hasAccess, signIn, authBusy, configured } = useActiveRole();
+  const { status, user, roleReady, hasAccess } = useActiveRole();
 
   if (status === "loading" || (user && !roleReady)) {
     return (
@@ -36,14 +36,9 @@ export function RoleGate({
             {t("gate.openProfile")}
           </a>
         ) : (
-          <button
-            type="button"
-            className="btn btn-hot"
-            onClick={() => void signIn("/kelola")}
-            disabled={authBusy || !configured}
-          >
-            {authBusy ? t("auth.signingIn") : t("auth.signIn")}
-          </button>
+          <a className="btn btn-hot" href="/profil">
+            {t("auth.signInNav")}
+          </a>
         )}
       </div>
     </main>

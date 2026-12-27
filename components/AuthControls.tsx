@@ -27,7 +27,7 @@ export function AuthControls({
   onNavigate?: () => void;
 }) {
   const { t } = useI18n();
-  const { status, configured, user, signIn, signOut, authBusy } = useActiveRole();
+  const { status, user, signOut, authBusy } = useActiveRole();
 
   const className = variant === "menu" ? "nav-auth nav-auth-menu" : "nav-auth nav-auth-bar";
 
@@ -38,14 +38,9 @@ export function AuthControls({
   if (!user) {
     return (
       <div className={className}>
-        <button
-          type="button"
-          className="nav-auth-btn"
-          onClick={() => void signIn("/profil")}
-          disabled={authBusy || !configured}
-        >
-          {authBusy ? t("auth.signingIn") : variant === "bar" ? t("auth.signInShort") : t("auth.signIn")}
-        </button>
+        <a className="nav-auth-btn" href="/profil" onClick={onNavigate}>
+          {variant === "bar" ? t("auth.signInShort") : t("auth.signInNav")}
+        </a>
       </div>
     );
   }
