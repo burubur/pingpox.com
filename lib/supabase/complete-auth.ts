@@ -59,18 +59,21 @@ export async function completeAuthCallback(request: Request) {
 
   const supabase = createClient();
   if (supabase && ((tokenHash && isEmailOtpType(type)) || code)) {
-    const { error } =
+    const result =
       tokenHash && isEmailOtpType(type)
         ? await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
         : await supabase.auth.exchangeCodeForSession(code as string);
-    if (!error) {
+    if (!result.error) {
       const response = noStore(redirectTo(request, next));
       if (recovery) {
-        response.cookies.set(
-          PASSWORD_RECOVERY_COOKIE,
-          "1",
-          passwordRecoveryCookieOptions(PASSWORD_RECOVERY_MAX_AGE),
-        );
+        const recoveryUserId = result.data.user?.id ?? result.data.session?.user.id;
+        if (recoveryUserId) {
+          response.cookies.set(
+            PASSWORD_RECOVERY_COOKIE,
+            recoveryUserId,
+            passwordRecoveryCookieOptions(PASSWORD_RECOVERY_MAX_AGE),
+          );
+        }
       } else {
         clearRecoveryCookie(response);
       }

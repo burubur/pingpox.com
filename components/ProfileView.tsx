@@ -19,6 +19,7 @@ import {
 } from "@/lib/role-applications";
 import { getRoleMeta, roleApplyHintKey, roleSummaryKey, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
+import { clearPasswordRecoveryCookie } from "@/lib/supabase/recovery-cookie";
 import { useActiveRole } from "./ActiveRoleProvider";
 import { AuthPanel, SetNewPasswordForm } from "./AuthPanel";
 import { useI18n } from "./I18nProvider";
@@ -42,7 +43,7 @@ const TOOLS: Record<Exclude<AppRole, "normal_user" | "guest">, { href: string; l
   trainee: [{ href: "/kursus", labelKey: "profile.toolCourses" }],
 };
 
-export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: boolean }) {
+export function ProfileView({ recoveryUserId = "" }: { recoveryUserId?: string }) {
   const { t } = useI18n();
   const {
     status,
@@ -61,7 +62,7 @@ export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: b
   const [signInFailed, setSignInFailed] = useState(false);
   const [resetRequested, setResetRequested] = useState(false);
   const [authError, setAuthError] = useState<AuthCallbackError | null>(null);
-  const [recoveryCookieActive, setRecoveryCookieActive] = useState(recoveryVerified);
+  const [recoveryCookieUserId, setRecoveryCookieUserId] = useState(recoveryUserId);
   const [tab, setTab] = useState<ProfileTab>("account");
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [appsError, setAppsError] = useState<string | null>(null);
@@ -87,17 +88,15 @@ export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: b
   }, []);
 
   const clearRecoveryAfterNormalAuth = useCallback(() => {
-    setRecoveryCookieActive(false);
+    setRecoveryCookieUserId("");
     clearPasswordRecovery();
   }, [clearPasswordRecovery]);
 
-  const finishRecovery = useCallback(() => {
+  const finishRecovery = useCallback(async () => {
     clearPasswordRecovery();
     setResetRequested(false);
-    setRecoveryCookieActive(false);
-    void fetch("/auth/recovery", { method: "POST" }).catch(() => {
-      // Cookie expiry still ends the recovery window if the clear request fails.
-    });
+    setRecoveryCookieUserId("");
+    await clearPasswordRecoveryCookie();
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("reset");
@@ -238,6 +237,7 @@ export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: b
     );
   }
 
+  const recoveryCookieActive = Boolean(user?.id) && recoveryCookieUserId === user?.id;
   const recoveryReady = Boolean(user) && (passwordRecovery || recoveryCookieActive);
   const showResetUi =
     recoveryReady || resetRequested || passwordRecovery || authError === "recovery_link_expired";

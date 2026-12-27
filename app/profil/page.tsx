@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  const recoveryVerified = cookies().get(PASSWORD_RECOVERY_COOKIE)?.value === "1";
-  return <ProfileView recoveryVerified={recoveryVerified} />;
+  const recoveryUserId = cookies().get(PASSWORD_RECOVERY_COOKIE)?.value ?? "";
+  return <ProfileView recoveryUserId={recoveryUserId} />;
 }

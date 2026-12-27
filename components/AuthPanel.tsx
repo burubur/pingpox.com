@@ -8,6 +8,7 @@ import {
   isValidEmail,
 } from "@/lib/auth-errors";
 import { createClient } from "@/lib/supabase/client";
+import { clearPasswordRecoveryCookie } from "@/lib/supabase/recovery-cookie";
 import { useActiveRole } from "./ActiveRoleProvider";
 import { useI18n } from "./I18nProvider";
 
@@ -119,9 +120,7 @@ export function AuthPanel({
           setError(t(authErrorKey(signInError)));
           return;
         }
-        void fetch("/auth/recovery", { method: "POST" }).catch(() => {
-          // A leftover recovery cookie must not survive a normal password sign-in.
-        });
+        await clearPasswordRecoveryCookie();
         onAuthenticated?.();
         return;
       }
@@ -145,9 +144,7 @@ export function AuthPanel({
         return;
       }
       if (data.session) {
-        void fetch("/auth/recovery", { method: "POST" }).catch(() => {
-          // A leftover recovery cookie must not survive a normal sign-up session.
-        });
+        await clearPasswordRecoveryCookie();
         onAuthenticated?.();
         setInfo(t("auth.signUpReady"));
         return;
@@ -383,11 +380,7 @@ export function SetNewPasswordForm({
         return;
       }
       setDone(true);
-      try {
-        await fetch("/auth/recovery", { method: "POST" });
-      } catch {
-        // The password is already updated; cookie expiry still ends the recovery window.
-      }
+      await clearPasswordRecoveryCookie();
       onDone();
     } catch {
       setError(t("auth.errGeneric"));

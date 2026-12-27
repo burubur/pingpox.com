@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { isAppRole, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { clearPasswordRecoveryCookie } from "@/lib/supabase/recovery-cookie";
 import { safeNextPath } from "@/lib/supabase/redirect";
 
 interface ActiveRoleContextValue {
@@ -317,9 +318,11 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       if (!supabase || authBusy) return;
       setAuthBusy(true);
       await supabase.auth.signOut({ scope: "local" });
-      void fetch("/auth/recovery", { method: "POST" }).catch(() => {
-        // Cookie expiry still ends the recovery window if the clear request fails.
-      });
+      try {
+        await clearPasswordRecoveryCookie();
+      } catch {
+        // Sign-out still finishes if the recovery cookie clear is offline.
+      }
       setAuthBusy(false);
       resetAnon();
       setPasswordRecovery(false);
