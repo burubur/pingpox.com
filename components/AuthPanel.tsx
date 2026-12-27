@@ -24,10 +24,12 @@ export function AuthPanel({
   configured,
   signInFailed,
   authError,
+  onAuthenticated,
 }: {
   configured: boolean;
   signInFailed: boolean;
   authError?: "link_expired_or_different_browser" | "recovery_link_expired" | null;
+  onAuthenticated?: () => void;
 }) {
   const { t } = useI18n();
   const { signIn, authBusy } = useActiveRole();
@@ -113,7 +115,14 @@ export function AuthPanel({
           email: email.trim(),
           password,
         });
-        if (signInError) setError(t(authErrorKey(signInError)));
+        if (signInError) {
+          setError(t(authErrorKey(signInError)));
+          return;
+        }
+        void fetch("/auth/recovery", { method: "POST" }).catch(() => {
+          // A leftover recovery cookie must not survive a normal password sign-in.
+        });
+        onAuthenticated?.();
         return;
       }
 
@@ -136,6 +145,10 @@ export function AuthPanel({
         return;
       }
       if (data.session) {
+        void fetch("/auth/recovery", { method: "POST" }).catch(() => {
+          // A leftover recovery cookie must not survive a normal sign-up session.
+        });
+        onAuthenticated?.();
         setInfo(t("auth.signUpReady"));
         return;
       }

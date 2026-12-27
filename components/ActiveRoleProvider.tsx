@@ -317,6 +317,9 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       if (!supabase || authBusy) return;
       setAuthBusy(true);
       await supabase.auth.signOut({ scope: "local" });
+      void fetch("/auth/recovery", { method: "POST" }).catch(() => {
+        // Cookie expiry still ends the recovery window if the clear request fails.
+      });
       setAuthBusy(false);
       resetAnon();
       setPasswordRecovery(false);

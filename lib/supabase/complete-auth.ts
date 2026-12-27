@@ -78,5 +78,8 @@ export async function completeAuthCallback(request: Request) {
     }
   }
 
-  return clearRecoveryCookie(noStore(redirectTo(request, failPath)));
+  // Keep an existing recovery cookie. A reused or expired link must not erase
+  // the cookie from an earlier successful exchange; the error redirect has no
+  // reset=1, and the cookie still expires or is cleared on sign-out / finish.
+  return noStore(redirectTo(request, failPath));
 }

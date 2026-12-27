@@ -86,6 +86,11 @@ export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: b
     setAuthError(parseAuthCallbackError(params.get("auth_error")));
   }, []);
 
+  const clearRecoveryAfterNormalAuth = useCallback(() => {
+    setRecoveryCookieActive(false);
+    clearPasswordRecovery();
+  }, [clearPasswordRecovery]);
+
   const finishRecovery = useCallback(() => {
     clearPasswordRecovery();
     setResetRequested(false);
@@ -276,7 +281,12 @@ export function ProfileView({ recoveryVerified = false }: { recoveryVerified?: b
             <p className="m-0 text-center text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
             <h1 className="mt-2 mb-3 text-center text-3xl font-extrabold text-white">{t("profile.title")}</h1>
             <p className="mt-0 mb-4 text-center text-sm text-slate-300">{t("profile.lead")}</p>
-            <AuthPanel configured={configured} signInFailed={signInFailed} authError={authError} />
+            <AuthPanel
+              configured={configured}
+              signInFailed={signInFailed}
+              authError={authError}
+              onAuthenticated={clearRecoveryAfterNormalAuth}
+            />
           </div>
         </div>
       </main>
