@@ -65,7 +65,7 @@ button{font:inherit}
 .nav-auth{display:flex;align-items:center;gap:8px;flex:none}
 .nav-auth-menu{display:none}
 .nav-auth-btn,.nav-auth-out{border:0;border-radius:999px;font-family:var(--cond);font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;min-height:36px;padding:0 12px}
-.nav-auth-btn{background:var(--grad);color:#fff}
+.nav-auth-btn{display:inline-flex;align-items:center;justify-content:center;background:var(--grad);color:#fff;text-decoration:none}
 .nav-auth-btn:disabled,.nav-auth-out:disabled{opacity:.7;cursor:default}
 .nav-auth-out{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--line-d)}
 .nav-user{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;min-width:0;max-width:160px}

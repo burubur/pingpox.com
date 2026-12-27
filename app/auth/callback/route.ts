@@ -16,7 +16,10 @@ function redirectTo(request: Request, path: string) {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = safeNextPath(searchParams.get("next"));
+  const type = searchParams.get("type");
+  const nextParam = searchParams.get("next");
+  const recovery = type === "recovery" || (nextParam ?? "").includes("reset=1");
+  const next = recovery ? "/profil?reset=1" : safeNextPath(nextParam);
 
   if (code) {
     const supabase = createClient();
@@ -30,7 +33,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const failed = redirectTo(request, "/profil?masuk=gagal");
+  const failed = redirectTo(request, recovery ? "/profil?masuk=gagal&reset=1" : "/profil?masuk=gagal");
   failed.headers.set("Cache-Control", "private, no-store");
   return failed;
 }

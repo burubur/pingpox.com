@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { avatarUrlFromUser, displayNameFromUser, initialsFromName } from "@/lib/auth";
+import { isPasswordRecoveryLocation } from "@/lib/auth-errors";
 import {
   extraHeldTabs,
   heldAccountRoles,
@@ -15,6 +16,7 @@ import {
 import { getRoleMeta, roleApplyHintKey, roleSummaryKey, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { useActiveRole } from "./ActiveRoleProvider";
+import { AuthPanel, SetNewPasswordForm } from "./AuthPanel";
 import { useI18n } from "./I18nProvider";
 import { RoleApplyModal } from "./RoleApplyModal";
 import { SuperuserReviewPanel } from "./SuperuserReviewPanel";
@@ -47,11 +49,13 @@ export function ProfileView() {
     roleReady,
     isSuperuser,
     refreshAccount,
-    signIn,
     signOut,
     authBusy,
+    passwordRecovery,
+    clearPasswordRecovery,
   } = useActiveRole();
   const [signInFailed, setSignInFailed] = useState(false);
+  const [resetRequested, setResetRequested] = useState(false);
   const [tab, setTab] = useState<ProfileTab>("account");
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [appsError, setAppsError] = useState<string | null>(null);
@@ -71,7 +75,23 @@ export function ProfileView() {
 
   useEffect(() => {
     setSignInFailed(new URLSearchParams(window.location.search).get("masuk") === "gagal");
+    setResetRequested(isPasswordRecoveryLocation(window.location.search, window.location.hash));
   }, []);
+
+  const finishRecovery = useCallback(() => {
+    clearPasswordRecovery();
+    setResetRequested(false);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("reset");
+      url.searchParams.delete("type");
+      url.searchParams.delete("masuk");
+      const search = url.searchParams.toString();
+      window.history.replaceState(window.history.state, "", `${url.pathname}${search ? `?${search}` : ""}`);
+    } catch {
+      // Ignore URL rewrite failures; the in-memory recovery flag is already cleared.
+    }
+  }, [clearPasswordRecovery]);
 
   const loadApplications = useCallback(async () => {
     if (!user) {
@@ -200,24 +220,30 @@ export function ProfileView() {
     );
   }
 
+  if (passwordRecovery || resetRequested) {
+    return (
+      <main className="profil-page">
+        <div className="wrap">
+          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-slate-100">
+            <p className="m-0 text-center text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
+            <h1 className="mt-2 mb-3 text-center text-3xl font-extrabold text-white">{t("auth.resetTitle")}</h1>
+            {signInFailed ? <p className="text-center text-sm font-semibold text-red-300">{t("auth.error")}</p> : null}
+            <SetNewPasswordForm configured={configured} hasSession={Boolean(user)} onDone={finishRecovery} />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <main className="profil-page">
         <div className="wrap">
-          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-center text-slate-100">
-            <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
-            <h1 className="mt-2 mb-3 text-3xl font-extrabold text-white">{t("profile.title")}</h1>
-            <p className="mt-0 mb-4 text-sm text-slate-300">{t("profile.lead")}</p>
-            {signInFailed ? <p className="text-sm font-semibold text-red-300">{t("auth.error")}</p> : null}
-            {!configured ? <p className="text-sm text-slate-400">{t("auth.unconfigured")}</p> : null}
-            <button
-              type="button"
-              className="min-h-[44px] rounded-xl border-0 bg-[#F97316] px-4 py-2.5 text-sm font-bold text-[#0B1120] cursor-pointer disabled:opacity-60"
-              onClick={() => void signIn("/profil")}
-              disabled={authBusy || !configured}
-            >
-              {authBusy ? t("auth.signingIn") : t("auth.signIn")}
-            </button>
+          <div className="mx-auto max-w-[520px] rounded-2xl border border-[#1E293B] bg-[#0F172A] p-6 text-slate-100">
+            <p className="m-0 text-center text-[11px] font-bold uppercase tracking-widest text-[#F97316]">{t("profile.kicker")}</p>
+            <h1 className="mt-2 mb-3 text-center text-3xl font-extrabold text-white">{t("profile.title")}</h1>
+            <p className="mt-0 mb-4 text-center text-sm text-slate-300">{t("profile.lead")}</p>
+            <AuthPanel configured={configured} signInFailed={signInFailed} />
           </div>
         </div>
       </main>
