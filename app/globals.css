@@ -832,6 +832,7 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mm-lead{margin:8px 0 14px;color:#c3c9d6;font-size:14.5px}
 .mm-eventbar{display:grid;gap:10px}
 .mm-eventbtns{display:flex;flex-wrap:wrap;gap:8px}
+.mm-newevent{display:grid;gap:10px;padding:12px;border:1px solid #2a3550;border-radius:12px;background:#111a2e;grid-column:1/-1}
 .mm-summary{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
 .mm-summary span{padding:3px 10px;border-radius:999px;background:#111a2e;border:1px solid #2a3550;font-size:12.5px;color:#e6e8ee}
 .mm-tabs{position:sticky;top:60px;z-index:20;background:#0b1220;border-bottom:1px solid #1f2a44}
@@ -928,6 +929,7 @@ html{scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mm-local{margin:4px 0 0;padding:10px 12px;border:1px dashed #3b4766;border-radius:12px;color:#c3c9d6;font-size:13px;text-align:center}
 @media(min-width:760px){
   .mm-eventbar{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .mm-eventbar-naming{grid-template-columns:1fr;align-items:stretch}
   .mm-pools{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mm-body{max-width:960px}
 }
