@@ -6,6 +6,8 @@ const nextConfig = {
       { source: "/tournaments", destination: "/jadwal", permanent: false },
       // English spelling of the profile page.
       { source: "/profile", destination: "/profil", permanent: false },
+      { source: "/locations", destination: "/lokasi", permanent: false },
+      { source: "/about", destination: "/tentang", permanent: false },
     ];
   },
 };

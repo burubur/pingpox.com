@@ -82,6 +82,18 @@ export function SiteFooter({
                 <a href="/kursus">{t("foot.packagesEval")}</a>
               </li>
             </ul>
+            <h2>{t("foot.locations")}</h2>
+            <ul>
+              <li>
+                <a href="/lokasi">{t("foot.venues")}</a>
+              </li>
+            </ul>
+            <h2>{t("foot.about")}</h2>
+            <ul>
+              <li>
+                <a href="/tentang">{t("foot.aboutSite")}</a>
+              </li>
+            </ul>
             <h2>{t("foot.news")}</h2>
             <ul>
               <li>

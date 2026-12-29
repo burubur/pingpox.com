@@ -13,6 +13,9 @@ import {
   type CourtMatch,
   type CourtStatus,
 } from "@/lib/courts";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
+import { clearAllShared, overlayCourtScore } from "@/lib/score-sync";
+import { useLiveCourtScores } from "@/lib/use-live-scores";
 import { useI18n } from "./I18nProvider";
 
 /** A table as the board shows it: the example snapshot plus the wall-clock ms its clock started (null: when the page opened). */
@@ -45,6 +48,9 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
   const queueRef = useRef<HTMLElement>(null);
   /** Queue position of the item just assigned, so focus can land on the one that took its place. */
   const refocus = useRef<number | null>(null);
+  const scoreboardOn = isRefereeScoreboardEnabled();
+  const courtIds = useMemo(() => data.tables.map((t) => t.id), [data.tables]);
+  const liveScores = useLiveCourtScores(courtIds, scoreboardOn);
 
   useEffect(() => {
     const start = Date.now();
@@ -65,13 +71,17 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
 
   const categories = useMemo(() => categoriesOf(data), [data]);
   const firstFree = tables.find((x) => x.status === "free") ?? null;
+  const displayTables = useMemo(
+    () => (scoreboardOn ? tables.map((x) => overlayCourtScore(x, liveScores[x.id])) : tables),
+    [tables, liveScores, scoreboardOn],
+  );
   const counts = useMemo(() => {
     const c: Record<CourtStatus, number> = { live: 0, warmup: 0, free: 0, unavailable: 0 };
-    for (const x of tables) c[x.status] += 1;
+    for (const x of displayTables) c[x.status] += 1;
     return c;
-  }, [tables]);
+  }, [displayTables]);
 
-  const shown = tables.filter(
+  const shown = displayTables.filter(
     (x) =>
       (status === "all" || x.status === status) &&
       (category === "all" || (x.match !== null && x.match.category === category)),
@@ -88,6 +98,7 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
       ),
     );
     setQueue((prev) => prev.filter((q) => q.id !== match.id));
+    if (scoreboardOn) clearAllShared([target]);
     refocus.current = Math.max(0, queue.findIndex((q) => q.id === match.id));
     setNotice({ kind: "assigned", match: `${match.a} vs ${match.b}`, n: target });
   };
@@ -106,6 +117,7 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
     const restart = Date.now();
     setClock({ origin: restart, now: restart });
     setNotice({ kind: "reset" });
+    if (scoreboardOn) clearAllShared(courtIds);
   };
 
   return (
@@ -197,7 +209,7 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
               <ul className="ct-grid">
                 {shown.map((x) => (
                   <li key={x.id}>
-                    <TableCard table={x} clock={clock} bestOf={data.bestOf} />
+                    <TableCard table={x} clock={clock} bestOf={data.bestOf} scoreboardOn={scoreboardOn} />
                   </li>
                 ))}
               </ul>
@@ -247,7 +259,17 @@ export default function CourtBoard({ data }: { data: CourtBoardData }) {
   );
 }
 
-function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: number; now: number }; bestOf: number }) {
+function TableCard({
+  table,
+  clock,
+  bestOf,
+  scoreboardOn,
+}: {
+  table: Table;
+  clock: { origin: number; now: number };
+  bestOf: number;
+  scoreboardOn: boolean;
+}) {
   const { t } = useI18n();
   const { status, match } = table;
   const label = t(STATUS_KEY[status]);
@@ -282,7 +304,7 @@ function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: nu
                   <span className="ct-player">{name}</span>
                   <span className="ct-sets">
                     <span className="sr">{t("ct.sets")}: </span>
-                    {status === "live" ? (i === 0 ? setA : setB) : "–"}
+                    {status === "live" || table.points !== null ? (i === 0 ? setA : setB) : "–"}
                   </span>
                   <span className={`ct-pts${lead ? " is-lead" : ""}`}>
                     <span className="sr">{t("ct.game")}: </span>
@@ -292,7 +314,7 @@ function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: nu
               );
             })}
           </div>
-          {status === "live" ? (
+          {status === "live" || table.history.length > 0 || table.points !== null ? (
             <p className="ct-hist">
               {table.history.length === 0
                 ? t("ct.game1")
@@ -313,7 +335,7 @@ function TableCard({ table, clock, bestOf }: { table: Table; clock: { origin: nu
               <dd className="ct-clock">{fmtClock(elapsed)}</dd>
             </div>
           </dl>
-          {table.sinceMs === null ? (
+          {scoreboardOn && table.sinceMs === null ? (
             <Link className="btn btn-hot ct-score-link" href={`/meja/${table.id}/skor`}>
               {t("ct.openScore")}
             </Link>

@@ -58,14 +58,23 @@ export default function CourtSpectator({
       setShared(saved);
       setFromReferee(true);
     }
-    return subscribeShared(table.id, (v) => {
-      if (v.rev < seenRev.current) return;
-      seenRev.current = v.rev;
-      setShared(v);
-      setFromReferee(true);
-      setUpdatedAt(Date.now());
-    });
-  }, [table.id]);
+    return subscribeShared(
+      table.id,
+      (v) => {
+        if (v.rev < seenRev.current) return;
+        seenRev.current = v.rev;
+        setShared(v);
+        setFromReferee(true);
+        setUpdatedAt(Date.now());
+      },
+      () => {
+        seenRev.current = -1;
+        setShared(initialShared(table));
+        setFromReferee(false);
+        setUpdatedAt(null);
+      },
+    );
+  }, [table]);
 
   const backLink = (
     <Link className="sb-back" href="/meja">
@@ -75,6 +84,7 @@ export default function CourtSpectator({
 
   if (!match || (table.status !== "live" && table.status !== "warmup")) {
     return (
+      <div className="sb-shell">
       <main className="sb">
         <div className="sb-top">{backLink}</div>
         <div className="empty-state">
@@ -83,6 +93,7 @@ export default function CourtSpectator({
           <p>{t("sp.noMatchText")}</p>
         </div>
       </main>
+      </div>
     );
   }
 
@@ -100,6 +111,7 @@ export default function CourtSpectator({
       : new Date(updatedAt).toLocaleTimeString(lang === "en" ? "en-GB" : "id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
   return (
+    <div className="sb-shell">
     <main className="sb sp" id="penonton">
       <div className="sb-top">
         {backLink}
@@ -191,5 +203,6 @@ export default function CourtSpectator({
       </p>
       <p className="sb-foot">{t("sp.localNote")}</p>
     </main>
+    </div>
   );
 }

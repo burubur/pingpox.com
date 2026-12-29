@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { ProfileView } from "@/components/ProfileView";
+import { PASSWORD_RECOVERY_COOKIE } from "@/lib/supabase/recovery-cookie";
 
 export const metadata: Metadata = {
   title: "Profil",
   robots: { index: false },
 };
 
-// Static page: ProfileView reads ?masuk=gagal in the browser, so this route is
-// prerendered at build time instead of running as a serverless function.
 export default function Page() {
-  return <ProfileView />;
+  const recoveryUserId = cookies().get(PASSWORD_RECOVERY_COOKIE)?.value ?? "";
+  return <ProfileView recoveryUserId={recoveryUserId} />;
 }

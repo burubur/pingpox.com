@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import MatchManagement from "@/components/MatchManagement";
+import { RoleGate } from "@/components/RoleGate";
 
 const TITLE = "Kelola Pertandingan";
 const DESCRIPTION =
@@ -14,5 +15,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <MatchManagement />;
+  return (
+    <RoleGate anyOf={["event_organizer", "superuser"]}>
+      <MatchManagement />
+    </RoleGate>
+  );
 }
