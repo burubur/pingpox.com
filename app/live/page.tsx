@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import LiveList from "@/components/LiveList";
+import LiveTableGrid from "@/components/LiveTableGrid";
+import { getCourtBoard } from "@/lib/courts";
 import { getSiteData } from "@/lib/data";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
 import { compareByStart, todayKey } from "@/lib/tournament";
 
 const TITLE = "Live & video";
@@ -17,5 +20,10 @@ export default function LivePage() {
   const tournaments = getSiteData()
     .tournaments.filter((t) => !t.sample)
     .sort(compareByStart);
-  return <LiveList tournaments={tournaments} buildDay={todayKey("Asia/Jakarta")} />;
+  return (
+    <>
+      {isRefereeScoreboardEnabled() ? <LiveTableGrid data={getCourtBoard()} /> : null}
+      <LiveList tournaments={tournaments} buildDay={todayKey("Asia/Jakarta")} />
+    </>
+  );
 }

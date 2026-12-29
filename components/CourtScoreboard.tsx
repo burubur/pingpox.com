@@ -70,6 +70,14 @@ export default function CourtScoreboard({
   // False until the saved score (if any) has been restored. Controls stay disabled until then, so no change
   // can be made before the restore and then be overwritten by it.
   const [restored, setRestored] = useState(false);
+  /** Bumps the score digits after a point, minus, undo, or reset. `n` retriggers the animation. */
+  const [pulse, setPulse] = useState<{ sides: readonly Side[]; n: number } | null>(null);
+  const bump = (sides: readonly Side[]) => setPulse({ sides, n: Date.now() });
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
   const adopt = (v: SharedScore) => {
     setState((prev) => {
       if (v.rev < prev.rev) return prev;
@@ -83,7 +91,13 @@ export default function CourtScoreboard({
     if (saved) adopt(saved);
     setRestored(true);
     // Follow newer scores written by another referee tab for this table in this browser.
-    return subscribeShared(table.id, (v) => adopt(v));
+    return subscribeShared(
+      table.id,
+      (v) => adopt(v),
+      () => {
+        setState(initialState(table));
+      },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table.id]);
 
@@ -103,6 +117,7 @@ export default function CourtScoreboard({
 
   if (!match || (table.status !== "live" && table.status !== "warmup")) {
     return (
+      <div className="sb-shell">
       <main className="sb">
         <div className="sb-top">{backLink}</div>
         <div className="empty-state">
@@ -111,6 +126,7 @@ export default function CourtScoreboard({
           <p>{t("sb.noMatchText")}</p>
         </div>
       </main>
+      </div>
     );
   }
 
@@ -139,6 +155,15 @@ export default function CourtScoreboard({
   };
 
   const apply = (side: Side, delta: 1 | -1) => {
+    if (!restored) return;
+    if (delta > 0) {
+      const preview = addPoint(snap, side, bestOf);
+      if (preview.outcome === "none") return;
+      bump(preview.outcome === "game" || preview.outcome === "match" ? SIDES : [side]);
+    } else {
+      if (snap.points[side] <= 0) return;
+      bump([side]);
+    }
     setState((prev) => {
       if (!restored) return prev;
       if (delta > 0) {
@@ -163,6 +188,8 @@ export default function CourtScoreboard({
   };
 
   const undo = () => {
+    if (!restored || history.length === 0) return;
+    bump(SIDES);
     setState((prev) => {
       const back = prev.history[prev.history.length - 1];
       if (!restored || !back) return prev;
@@ -175,8 +202,11 @@ export default function CourtScoreboard({
     });
   };
 
-  const reset = () =>
+  const reset = () => {
+    if (!restored) return;
+    bump(SIDES);
     setState((prev) => (restored ? commit(prev, { ...initialState(table), last: { kind: "reset" }, rev: prev.rev }) : prev));
+  };
   const setOpener = (side: Side) =>
     setState((prev) => (restored && prev.opener !== side ? commit(prev, { ...prev, opener: side }) : prev));
 
@@ -184,6 +214,7 @@ export default function CourtScoreboard({
   const status = statusText(last, name, t);
 
   return (
+    <div className="sb-shell">
     <main className="sb" id="skor">
       <div className="sb-top">
         {backLink}
@@ -254,7 +285,16 @@ export default function CourtScoreboard({
                 <span className="sb-av" aria-hidden="true">{letter}</span>
                 <span className="sb-name">{name(side)}</span>
               </div>
-              <p className="sb-pts" aria-label={t("sb.pointsOf", { name: name(side) })}>{pts}</p>
+              <p
+                key={pulse && pulse.sides.includes(side) ? `pts-${side}-${pulse.n}` : `pts-${side}`}
+                className={`sb-pts${pulse && pulse.sides.includes(side) ? " is-bump" : ""}`}
+                aria-label={t("sb.pointsOf", { name: name(side) })}
+              >
+                {pts}
+              </p>
+              <p className="sb-games">
+                {side === 0 ? setA : setB} <span className="lbl">{t("sb.setsWord")}</span>
+              </p>
               <button
                 type="button"
                 className="sb-plus"
@@ -315,6 +355,7 @@ export default function CourtScoreboard({
         </button>
       </p>
     </main>
+    </div>
   );
 }
 

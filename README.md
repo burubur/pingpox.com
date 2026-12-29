@@ -13,6 +13,8 @@ Tournament pages are generated at build time from **`data/tournaments.json`**. T
 - **`/pendaftaran`**: tournaments with registration open, soonest deadline first, with a province filter and "Hanya yang terkonfirmasi". "Open" means a `registration_deadline` date is set and has not passed and the event is not over (the data has no "opens on" date). Each card shows deadline, fee, categories and a button to the organizer's public registration page (`registration_url`, else a web-URL `contact`); a non-URL contact is shown as text unless it looks like a phone number. Tournaments without a deadline are only counted ("belum mengumumkan"), never listed. The home list also has a "Pendaftaran dibuka" toggle (`?daftar=1`).
 - **`/pemain`**: player directory with search and gender, province, and category filters. With an empty `players.json` it shows "Data pemain segera hadir".
 - **`/kursus`**: course packages and player evaluation from `data/courses.json` (empty packages and "segera hadir" until details are supplied; booking by contact only, no online payment).
+- **`/lokasi`**: public directory of training locations and tournament venues, with search and a city filter. Sample training entries come from `data/venues.json` and are labelled "Contoh data / sample". Tournament venues from `data/tournaments.json` are labelled "Sumber publik" only when they have an http(s) source; community-only sources stay plain text and use "Info komunitas". Phone numbers and personal contacts are never shown.
+- **`/tentang`**: public About page describing tournaments, coaching, venues, and community, in Indonesian and English.
 - **`/hasil`**: tournament match results from `data/results.json` (empty matches and "segera hadir" until official results are supplied).
 - **`/meja`**: event-ops table board (design preview): a card per table with status, category/round, players, live game score and set count, umpire and elapsed time, a summary bar, status and category filters, and the "Antrian pertandingan" queue with a local-only "Tugaskan ke meja" button. It reads **`data/courts-sample.json`**, clearly labelled "Data contoh"; there is no backend yet and nothing is saved.
 - **`/pemain/<id>`**: one page per player id in `data/players.json` (header, stats, Hasil terkini, Riwayat turnamen). Unknown ids return "Pemain tidak ditemukan".
@@ -42,6 +44,7 @@ lib/data.ts                    reads and validates data/tournaments.json (build 
 lib/tournament.ts              types, normalization, date helpers
 data/tournaments.json          tournament data
 data/players.json              player directory (empty array until approved)
+data/venues.json               sample training venues for /lokasi
 ```
 
 ## Develop
@@ -52,6 +55,8 @@ npm run dev      # http://localhost:3000
 npm run lint
 npm run build && npm start
 ```
+
+Set `NEXT_PUBLIC_ENABLE_REFEREE_SCOREBOARD=false` to hide the referee scoreboard and keep the static sample scores on `/meja`. See `.env.example`.
 
 ## Data format (`data/tournaments.json`)
 
@@ -129,6 +134,31 @@ Example entry:
 
 Never add an invented tournament without `sample: true` (names starting with `[CONTOH]`, sources set to `https://example.com`).
 
+## Venue directory (`data/venues.json`)
+
+`/lokasi` reads training venues from this file and also lists unique public tournament venues from `data/tournaments.json`. Contact, phone, and email fields are ignored even if present.
+
+```text
+{
+  "updated_at": string,
+  "venues": array
+}
+
+venue = {
+  "id":          string, required
+  "name":        string, required
+  "kind":        "training" | "tournament"
+  "city":        string | null
+  "province":    string | null
+  "address":     string | null
+  "notes":       string | null
+  "source_urls": string[]
+  "sample":      boolean, optional  true = demo entry
+}
+```
+
+Never add an invented training venue without `sample: true`. Never publish phone numbers or personal contacts.
+
 ### Privacy rule for published data
 
 Only publish information that comes from a public web source. Never publish chat-group names, private-chat references, individual people's names, or personal phone numbers. Replace sources that exist only in community chats with the text `info komunitas, belum dikonfirmasi` (it is not rendered as a link), and set `contact` to `null` when it came from such a chat.
@@ -151,7 +181,7 @@ never replaces the live site. Check the Vercel deployment log if an update does 
 | [#88 Authentication & Accounts](https://github.com/burubur/pingpox.com/issues/88) | Google sign-in, account types, roles and access, profile, notifications, superadmin | **In progress.** Live: Google sign-in and `/profil` (#41), hardcoded owner superuser, Normal User and Guest account types (#95), multi-role accounts with the active role switcher (#96). Next: role application flow on `/profil` (#97). Also open: #81, #51, #52, #69. `/notifikasi` is still a coming-soon page. |
 | [#89 Multi-tenancy & Organizations](https://github.com/burubur/pingpox.com/issues/89) | Organization-scoped multi-tenant organizers, shared Match Management data across devices, event admin user management | **Queued.** Open: #49, #80, #83. |
 | [#90 Tournament Management](https://github.com/burubur/pingpox.com/issues/90) | Module spec, participant lists, on-site registration and payments, poster templates, announcements, timelines, staffing, event types, replicable templates, data intake checklist | **Queued.** The `/kelola` Match Management trial (registration, player database, Excel/CSV import, divisions, seeding, draw) is live as a trial with data kept in the browser. `/pendaftaran` and `/poster` are live; `/peserta` is still coming soon. Open: #36, #40, #50, #53–#60, #82. |
-| [#91 Match Scoring & Brackets](https://github.com/burubur/pingpox.com/issues/91) | Result entry and standings, public Draw & Bracket, match schedule and table assignment, bracket controls, `/meja` board, referee scoreboard with live sync, automatic table allocation, live streams per table | **Queued.** Trial pages are live: `/meja` (example data), referee scoreboard and spectator view (same browser only), YouTube live/video per tournament. `/undian` is still coming soon. Open: #77, #78, #79, #84, #34, #35, #85, #86. |
+| [#91 Match Scoring & Brackets](https://github.com/burubur/pingpox.com/issues/91) | Result entry and standings, public Draw & Bracket, match schedule and table assignment, bracket controls, `/meja` board, referee scoreboard with live sync, automatic table allocation, live streams per table | **Queued.** Trial pages are live: `/meja` (example data), referee scoreboard behind `NEXT_PUBLIC_ENABLE_REFEREE_SCOREBOARD`, same-browser score overlay on `/meja` and `/live`, spectator view, YouTube live/video per tournament. `/undian` is still coming soon. Open: #77, #78, #79, #84, #34, #35, #85, #86. |
 | [#92 Public Pages, Profiles & Draw](https://github.com/burubur/pingpox.com/issues/92) | Rankings, results, player directory, news, How It Works guide, locations and About, partner video links | **Queued.** `/pemain`, `/hasil`, `/peringkat` and `/berita` exist but have no data yet. Open: #38, #70, #71, #75, #65, #66, #67. |
 | [#93 Venues, Booking, Coaching & Hardware](https://github.com/burubur/pingpox.com/issues/93) | Venue and court management, trainee and trainer booking, course packages, coach offerings, player evaluation, pricing, membership, ball robot prototype | **Queued.** `/kursus` is still coming soon. Open: #61–#64, #39, #87, #68, #72, #73, #74. |
 | [#94 Infrastructure, Data & DevOps](https://github.com/burubur/pingpox.com/issues/94) | Staging environment, contributor setup and merge rules, decision on stale issues #1–#3 | **Queued.** Open: #76, #37, #33, #1–#3. |

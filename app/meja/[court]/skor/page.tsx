@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CourtScoreboard from "@/components/CourtScoreboard";
+import ScoreboardOff from "@/components/ScoreboardOff";
 import { getCourtBoard } from "@/lib/courts";
+import { isRefereeScoreboardEnabled } from "@/lib/flags";
 
 type Params = { params: { court: string } };
 
@@ -29,6 +31,7 @@ export function generateMetadata({ params }: Params): Metadata {
 export default function CourtScorePage({ params }: Params) {
   const table = findTable(params.court);
   if (!table) notFound();
+  if (!isRefereeScoreboardEnabled()) return <ScoreboardOff court={table.id} />;
   const { bestOf, event, venue } = getCourtBoard();
   return <CourtScoreboard table={table} bestOf={bestOf} event={event} venue={venue} />;
 }

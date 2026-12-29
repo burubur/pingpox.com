@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { isAppRole, type AppRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { clearPasswordRecoveryCookie } from "@/lib/supabase/recovery-cookie";
 import { safeNextPath } from "@/lib/supabase/redirect";
 
 interface ActiveRoleContextValue {
@@ -21,6 +22,8 @@ interface ActiveRoleContextValue {
   signIn: (nextPath?: string) => Promise<void>;
   signOut: (redirectToHome?: boolean) => Promise<void>;
   authBusy: boolean;
+  passwordRecovery: boolean;
+  clearPasswordRecovery: () => void;
 }
 
 interface RoleLoadOptions {
@@ -46,6 +49,7 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
   const [clubName, setClubName] = useState<string | null>(null);
   const [roleReady, setRoleReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const sessionEpochRef = useRef(0);
   const loadSeqRef = useRef(0);
   const committedSeqRef = useRef(0);
@@ -234,9 +238,11 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (cancelledRef.current) return;
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
       if (!session?.user) {
+        setPasswordRecovery(false);
         resetAnon();
       } else {
         const quiet = loadedUserIdRef.current === session.user.id;
@@ -312,14 +318,24 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       if (!supabase || authBusy) return;
       setAuthBusy(true);
       await supabase.auth.signOut({ scope: "local" });
+      try {
+        await clearPasswordRecoveryCookie();
+      } catch {
+        // Sign-out still finishes if the recovery cookie clear is offline.
+      }
       setAuthBusy(false);
       resetAnon();
+      setPasswordRecovery(false);
       if (redirectToHome) {
         window.location.assign("/");
       }
     },
     [authBusy, resetAnon],
   );
+
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecovery(false);
+  }, []);
 
   const value = useMemo<ActiveRoleContextValue>(
     () => ({
@@ -336,6 +352,8 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       signIn,
       signOut,
       authBusy,
+      passwordRecovery,
+      clearPasswordRecovery,
     }),
     [
       status,
@@ -351,6 +369,8 @@ export function ActiveRoleProvider({ children }: { children: React.ReactNode }) 
       signIn,
       signOut,
       authBusy,
+      passwordRecovery,
+      clearPasswordRecovery,
     ],
   );
 
