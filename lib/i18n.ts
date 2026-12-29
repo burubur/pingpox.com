@@ -920,6 +920,21 @@ const id = {
     "Info turnamen dikumpulkan dari sumber publik. Detail bisa berubah, jadi konfirmasi ke panitia sebelum mendaftar atau datang.",
   "about.privacyText":
     "Situs ini tidak menampilkan nomor telepon pribadi atau kontak perorangan. Nama, foto, dan kontak pemain hanya muncul jika ada sumber publik yang disetujui.",
+
+  // Home: How it works
+  "hiw.kicker": "Panduan",
+  "hiw.title": "Cara Kerja",
+  "hiw.lead": "Tiga langkah singkat untuk mulai.",
+  "hiw.stepsAria": "Langkah cara kerja",
+  "hiw.step1.title": "Daftar / Masuk",
+  "hiw.step1.text": "Buka halaman profil lewat tombol Masuk di header, lalu masuk dengan Google atau email. Akun yang sama dipakai untuk daftar dan masuk.",
+  "hiw.step1.cta": "Buka profil",
+  "hiw.step2.title": "Pesan",
+  "hiw.step2.text": "Pilih turnamen atau kursus. Daftar lewat organizer, atau pesan kursus lewat kontak.",
+  "hiw.step2.cta": "Lihat pemesanan",
+  "hiw.step3.title": "Main",
+  "hiw.step3.text": "Datang ke venue, main, lalu ikuti jadwal dan skor langsung.",
+  "hiw.step3.cta": "Lihat jadwal",
 } as const;
 
 export type MessageKey = keyof typeof id;
@@ -1796,6 +1811,20 @@ const en: Record<MessageKey, string> = {
     "Tournament information is collected from public sources. Details may change, so confirm with the organizer before you register or travel.",
   "about.privacyText":
     "This site does not show personal phone numbers or individual contacts. Player names, photos, and contacts appear only when an approved public source exists.",
+
+  "hiw.kicker": "Guide",
+  "hiw.title": "How It Works",
+  "hiw.lead": "Three short steps to get started.",
+  "hiw.stepsAria": "How it works steps",
+  "hiw.step1.title": "Sign Up / Sign In",
+  "hiw.step1.text": "Open the profile page from the Sign in button in the header, then sign in with Google or email. The same account is used to sign up and sign in.",
+  "hiw.step1.cta": "Open profile",
+  "hiw.step2.title": "Book",
+  "hiw.step2.text": "Pick a tournament or a course. Register with the organizer, or book a course by contact.",
+  "hiw.step2.cta": "See booking",
+  "hiw.step3.title": "Play",
+  "hiw.step3.text": "Show up at the venue, play, then follow the schedule and live scores.",
+  "hiw.step3.cta": "View schedule",
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { id, en };
