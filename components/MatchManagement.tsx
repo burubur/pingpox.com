@@ -59,6 +59,10 @@ export default function MatchManagement() {
   storeRef.current = store;
   const [tab, setTab] = useState<Tab>("players");
   const [notice, setNotice] = useState<Notice>(null);
+  const [namingEvent, setNamingEvent] = useState(false);
+  const [newEventName, setNewEventName] = useState("");
+  const [newEventNameInvalid, setNewEventNameInvalid] = useState(false);
+  const newEventNameRef = useRef<HTMLInputElement>(null);
 
   // Load after mount so the server-rendered HTML and the first client render match.
   useEffect(() => {
@@ -76,6 +80,10 @@ export default function MatchManagement() {
     }
     setStore(emptyStore(lang === "en" ? "Main Division" : "Divisi Utama"));
   }, []);
+
+  useEffect(() => {
+    if (namingEvent) newEventNameRef.current?.focus();
+  }, [namingEvent]);
 
   /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
   const update = (fn: (s: Store) => Store): boolean => {
@@ -216,10 +224,36 @@ export default function MatchManagement() {
     if (update((s) => ({ ...s, activeId: id }))) setNotice(null);
   };
 
-  const newEvent = () => {
+  const openNewEventForm = () => {
+    setNamingEvent(true);
+    setNewEventName("");
+    setNewEventNameInvalid(false);
+  };
+
+  const cancelNewEvent = () => {
+    setNamingEvent(false);
+    setNewEventName("");
+    setNewEventNameInvalid(false);
+  };
+
+  const createNamedEvent = () => {
+    const name = newEventName.trim();
+    if (!name) {
+      setNewEventNameInvalid(true);
+      newEventNameRef.current?.focus();
+      return;
+    }
     const dv = newDivision(t("mm.defaultDivision"));
-    const ev: ManagedEvent = { id: newId("ev"), settings: { ...DEFAULT_SETTINGS }, divisions: [dv], activeDivisionId: dv.id };
+    const ev: ManagedEvent = {
+      id: newId("ev"),
+      settings: { ...DEFAULT_SETTINGS, name },
+      divisions: [dv],
+      activeDivisionId: dv.id,
+    };
     const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
+    setNamingEvent(false);
+    setNewEventName("");
+    setNewEventNameInvalid(false);
     setTab("settings");
     done(saved, t("mm.eventCreated"));
   };
@@ -473,7 +507,7 @@ export default function MatchManagement() {
           <h1 className="mm-title">{t("mm.title")}</h1>
           <p className="mm-lead">{t("mm.lead")}</p>
 
-          <div className="mm-eventbar">
+          <div className={namingEvent ? "mm-eventbar mm-eventbar-naming" : "mm-eventbar"}>
             <label className="mm-field mm-eventpick">
               <span>{t("mm.activeEvent")}</span>
               <select value={event.id} onChange={(e) => switchEvent(e.target.value)}>
@@ -485,19 +519,72 @@ export default function MatchManagement() {
                 ))}
               </select>
             </label>
-            <div className="mm-eventbtns">
-              <button type="button" className="mm-btn mm-btn-ghost" onClick={newEvent}>
-                + {t("mm.newEvent")}
-              </button>
-              <button type="button" className="mm-btn mm-btn-ghost" onClick={duplicateEvent}>
-                ⧉ {t("mm.duplicate")}
-              </button>
-              {store.events.length > 1 ? (
-                <button type="button" className="mm-btn mm-btn-ghost mm-btn-danger" onClick={deleteEvent}>
-                  {t("mm.deleteEvent")}
+            {namingEvent ? (
+              <form
+                className="mm-newevent"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createNamedEvent();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    cancelNewEvent();
+                  }
+                }}
+              >
+                <label className="mm-field">
+                  <span>{t("mm.s.name")}</span>
+                  <input
+                    ref={newEventNameRef}
+                    value={newEventName}
+                    onChange={(e) => {
+                      setNewEventName(e.target.value);
+                      if (newEventNameInvalid) setNewEventNameInvalid(false);
+                    }}
+                    placeholder={t("mm.newEventPh")}
+                    autoComplete="off"
+                    maxLength={80}
+                    enterKeyHint="done"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !newEventName.trim()) {
+                        e.preventDefault();
+                        setNewEventNameInvalid(true);
+                      }
+                    }}
+                    aria-invalid={newEventNameInvalid ? true : undefined}
+                    aria-describedby={newEventNameInvalid ? "mm-newevent-error" : undefined}
+                  />
+                </label>
+                {newEventNameInvalid ? (
+                  <p className="mm-error" id="mm-newevent-error" role="alert">
+                    {t("mm.eventNameRequired")}
+                  </p>
+                ) : null}
+                <div className="mm-eventbtns">
+                  <button type="submit" className="mm-btn mm-btn-primary" disabled={!newEventName.trim()}>
+                    {t("mm.createEvent")}
+                  </button>
+                  <button type="button" className="mm-btn mm-btn-ghost" onClick={cancelNewEvent}>
+                    {t("mm.cancel")}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="mm-eventbtns">
+                <button type="button" className="mm-btn mm-btn-ghost" onClick={openNewEventForm}>
+                  + {t("mm.newEvent")}
                 </button>
-              ) : null}
-            </div>
+                <button type="button" className="mm-btn mm-btn-ghost" onClick={duplicateEvent}>
+                  ⧉ {t("mm.duplicate")}
+                </button>
+                {store.events.length > 1 ? (
+                  <button type="button" className="mm-btn mm-btn-ghost mm-btn-danger" onClick={deleteEvent}>
+                    {t("mm.deleteEvent")}
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
           <p className="mm-summary">
             <span>{t("mm.dv.count", { n: event.divisions.length })}</span>
