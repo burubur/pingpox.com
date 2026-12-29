@@ -61,7 +61,7 @@ export default function MatchManagement() {
   const [notice, setNotice] = useState<Notice>(null);
   const [namingEvent, setNamingEvent] = useState(false);
   const [newEventName, setNewEventName] = useState("");
-  const [newEventNameError, setNewEventNameError] = useState("");
+  const [newEventNameInvalid, setNewEventNameInvalid] = useState(false);
   const newEventNameRef = useRef<HTMLInputElement>(null);
 
   // Load after mount so the server-rendered HTML and the first client render match.
@@ -83,19 +83,6 @@ export default function MatchManagement() {
 
   useEffect(() => {
     if (namingEvent) newEventNameRef.current?.focus();
-  }, [namingEvent]);
-
-  useEffect(() => {
-    if (!namingEvent) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setNamingEvent(false);
-        setNewEventName("");
-        setNewEventNameError("");
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
   }, [namingEvent]);
 
   /** Applies a change and saves it. Returns false (and shows a warning) when saving failed. */
@@ -240,19 +227,19 @@ export default function MatchManagement() {
   const openNewEventForm = () => {
     setNamingEvent(true);
     setNewEventName("");
-    setNewEventNameError("");
+    setNewEventNameInvalid(false);
   };
 
   const cancelNewEvent = () => {
     setNamingEvent(false);
     setNewEventName("");
-    setNewEventNameError("");
+    setNewEventNameInvalid(false);
   };
 
   const createNamedEvent = () => {
     const name = newEventName.trim();
     if (!name) {
-      setNewEventNameError(t("mm.eventNameRequired"));
+      setNewEventNameInvalid(true);
       newEventNameRef.current?.focus();
       return;
     }
@@ -266,7 +253,7 @@ export default function MatchManagement() {
     const saved = update((s) => ({ ...s, events: [...s.events, ev], activeId: ev.id }));
     setNamingEvent(false);
     setNewEventName("");
-    setNewEventNameError("");
+    setNewEventNameInvalid(false);
     setTab("settings");
     done(saved, t("mm.eventCreated"));
   };
@@ -539,6 +526,12 @@ export default function MatchManagement() {
                   e.preventDefault();
                   createNamedEvent();
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    cancelNewEvent();
+                  }
+                }}
               >
                 <label className="mm-field">
                   <span>{t("mm.s.name")}</span>
@@ -547,7 +540,7 @@ export default function MatchManagement() {
                     value={newEventName}
                     onChange={(e) => {
                       setNewEventName(e.target.value);
-                      if (newEventNameError) setNewEventNameError("");
+                      if (newEventNameInvalid) setNewEventNameInvalid(false);
                     }}
                     placeholder={t("mm.newEventPh")}
                     autoComplete="off"
@@ -556,16 +549,16 @@ export default function MatchManagement() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !newEventName.trim()) {
                         e.preventDefault();
-                        setNewEventNameError(t("mm.eventNameRequired"));
+                        setNewEventNameInvalid(true);
                       }
                     }}
-                    aria-invalid={newEventNameError ? true : undefined}
-                    aria-describedby={newEventNameError ? "mm-newevent-error" : undefined}
+                    aria-invalid={newEventNameInvalid ? true : undefined}
+                    aria-describedby={newEventNameInvalid ? "mm-newevent-error" : undefined}
                   />
                 </label>
-                {newEventNameError ? (
+                {newEventNameInvalid ? (
                   <p className="mm-error" id="mm-newevent-error" role="alert">
-                    {newEventNameError}
+                    {t("mm.eventNameRequired")}
                   </p>
                 ) : null}
                 <div className="mm-eventbtns">
